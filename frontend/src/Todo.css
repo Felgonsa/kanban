@@ -4,7 +4,9 @@ body {
   font-family: "Arial", sans-serif;
   display: flex;
   justify-content: center;
-  padding-top: 50px;
+  height: 120vh;
+  padding: 0;
+  margin: 0;
 }
 
 .title {
@@ -62,15 +64,11 @@ body {
   border-radius: 100%;
 }
 
-
-
 .completed {
   text-decoration: line-through;
   opacity: 0.6;
   color: gray;
 }
-
-
 
 .list {
   list-style: none;
@@ -94,7 +92,7 @@ body {
   max-width: 100%;
 }
 
-.editItem{
+.editItem {
   width: 80%;
   border: 1px solid #ffffff;
   background: transparent;
@@ -102,7 +100,6 @@ body {
   font-size: 1.1rem;
   border-radius: 10px;
   padding: 3px;
- 
 }
 
 .list li.done {
@@ -133,10 +130,35 @@ body {
 }
 
 .custom-popup {
-  background-color: #0e0e16; 
+  background-color: #0e0e16;
   color: white;
 }
 
+.kanbanBoard {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  width: 100%;
+}
+
+.kanbanColumn {
+  padding: 15px;
+  border-radius: 10px;
+  min-width: 250px;
+  flex: 1;
+  max-height: 60vh;
+  overflow-x: auto;
+  border: 1px solid #444444;
+}
+
+.kanbanItem{
+  background-color: #1c1c2e;
+ 
+  border-radius: 8px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
 /* Para telas menores que 1024px (tablets e notebooks pequenos) */
 @media (max-width: 1024px) {
   .input {
@@ -172,7 +194,6 @@ body {
 
   .list {
     width: 80vw;
-    
   }
 
   .listItem {
@@ -201,5 +222,3 @@ body {
     font-size: 1.3rem;
   }
 }
-
-
