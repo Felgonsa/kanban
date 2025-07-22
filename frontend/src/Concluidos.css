@@ -31,3 +31,85 @@
 .reactivate-button {
   color: #007bff; /* Azul */
 }
+
+/* Adicione ao final do seu arquivo src/Concluidos.css */
+
+.table-filters {
+  margin-bottom: 15px;
+}
+
+.global-filter-input {
+  padding: 8px;
+  width: 300px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+.concluidos-table th {
+  cursor: pointer; /* Indica que o cabeçalho é clicável para ordenar */
+  user-select: none; /* Impede que o texto seja selecionado ao clicar */
+}
+  
+.concluidos-table th svg {
+  margin-left: 5px; /* Espaço entre o texto do cabeçalho e o ícone de seta */
+  color: #aaa;
+}
+
+.table-filters {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.date-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.date-filter label {
+  font-weight: bold;
+}
+
+.date-filter input {
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+/* Adicione ao final do seu arquivo src/Concluidos.css */
+
+.clear-filters-btn {
+  padding: 8px 15px;
+  border: 1px solid #ccc;
+  background-color: #f0f0f0;
+  border-radius: 4px;
+  cursor: pointer;
+  font-weight: bold;
+  margin: 10px; /* Adiciona um espaço à esquerda do botão */
+}
+
+.clear-filters-btn:hover {
+  background-color: #e0e0e0;
+}
+
+.header-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px; /* Adiciona um espaço abaixo do cabeçalho */
+}
+
+.csv-download-btn {
+  background-color: #28a745; /* Verde */
+  color: white;
+  padding: 10px 20px;
+  text-decoration: none;
+  border-radius: 5px;
+  font-weight: bold;
+  transition: background-color 0.2s;
+}
+
+.csv-download-btn:hover {
+  background-color: #218838; /* Verde mais escuro */
+}

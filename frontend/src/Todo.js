@@ -69,12 +69,12 @@ function Todo() {
         if (!destination) {
             return;
         }
-     
+
         const movedItem = colunasFiltradas[source.droppableId].items[source.index];
 
         // Se o item foi movido para a mesma coluna (apenas reordenado)
         if (source.droppableId === destination.droppableId) {
-          return;
+            return;
         }
 
         // Se o item foi movido para uma coluna DIFERENTE
@@ -257,25 +257,25 @@ function Todo() {
     }
 
     async function handleReorderColumn(columnId, direction) {
-    try {
-        const response = await fetch(`${API_BASE_URL}/colunas/reorder`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ columnId, direction }),
-        });
+        try {
+            const response = await fetch(`${API_BASE_URL}/colunas/reorder`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ columnId, direction }),
+            });
 
-        if (!response.ok) {
-            throw new Error('Falha ao reordenar no servidor.');
+            if (!response.ok) {
+                throw new Error('Falha ao reordenar no servidor.');
+            }
+
+            // Recarrega todos os dados para exibir a nova ordem
+            fetchData();
+
+        } catch (error) {
+            console.error("Erro ao reordenar coluna:", error);
+            Swal.fire('Erro!', 'Não foi possível reordenar a coluna.', 'error');
         }
-
-        // Recarrega todos os dados para exibir a nova ordem
-        fetchData();
-
-    } catch (error) {
-        console.error("Erro ao reordenar coluna:", error);
-        Swal.fire('Erro!', 'Não foi possível reordenar a coluna.', 'error');
     }
-}
 
     // ======= FILTRO APLICADO AO KANBAN =======
     const colunasFiltradas = {};
@@ -290,15 +290,17 @@ function Todo() {
         };
     }
 
-    async function handleConcludeItem(item) {
+    async function handleConcludeItem(item, deliveryDate) {
         try {
-            const hoje = new Date().toISOString().split('T')[0]; // Pega a data de hoje no formato YYYY-MM-DD
 
             await fetch(`${API_BASE_URL}/fluxos/${item.id}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 // Atualiza o status e a data de entrega
-                body: JSON.stringify({ ...item, status: 'concluido', data_entrega: hoje })
+                body: JSON.stringify({
+                    status: 'concluido',
+                    data_entrega: deliveryDate
+                })
             });
 
             Swal.fire('Concluído!', 'O veículo foi movido para a lista de concluídos.', 'success');
