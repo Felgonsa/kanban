@@ -66,9 +66,10 @@ router.delete('/:id', async (req, res) => {
 // Rota para reordenar colunas
 router.post('/reorder', async (req, res) => {
   const { columnId, direction } = req.body; // 'up' ou 'down'
+  let client;
 
   try {
-    const client = await pool.connect();
+    client = await pool.connect();
     await client.query('BEGIN'); // Inicia uma transação para garantir a consistência
 
     // Pega a coluna que queremos mover e sua ordem atual
@@ -106,13 +107,21 @@ router.post('/reorder', async (req, res) => {
     // Se não encontrou (já é o primeiro ou o último), não faz nada.
 
     await client.query('COMMIT'); // Confirma as alterações
-    client.release();
     res.status(200).send('Ordem das colunas atualizada');
   } catch (error) {
     console.error('Erro ao reordenar colunas:', error);
-    await client.query('ROLLBACK');
-    client.release();
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Erro ao desfazer a transação:', rollbackError.message);
+      }
+    }
     res.status(500).send('Erro ao salvar a nova ordem das colunas');
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 });
 

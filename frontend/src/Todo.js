@@ -1,12 +1,146 @@
 // ==== Todo.js ====
-import React, { useEffect, useState, useCallback } from "react";
-import "./Todo.css";
-import TodoForm from "./components/TodoForm";
-import Kanban from "./components/Kanban";
+import { useCallback, useEffect, useState } from "react";
+import { FaPlus } from "react-icons/fa";
 import Swal from "sweetalert2";
+import "./Todo.css";
+import Kanban from "./components/Kanban";
 import SearchBar from "./components/SearchBar";
+import TodoForm from "./components/TodoForm";
+import { formatarTelefone } from "./utils/telefone";
 
-const API_BASE_URL = "http://127.0.0.1:5000/api"; // Defina a URL base da API
+// Usa REACT_APP_API_URL se definida; caso contrário, aponta para o host que abriu a página.
+const API_BASE_URL = process.env.REACT_APP_API_URL ||
+  `${window.location.protocol}//${window.location.hostname}:5000/api`;
+
+// Data 'YYYY-MM-DD' -> 'DD/MM/YYYY' (usada nas mensagens)
+function formatarDataCurta(iso) {
+    const match = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+}
+
+// Texto de cada etapa do quadro (chave = id da coluna).
+// Cada função recebe os dados do card e devolve a frase completa, sem a saudação.
+// É apenas uma sugestão: o cliente da mensagem pode editar antes de enviar.
+const MENSAGENS_ETAPA = {
+    aguardando: ({ referencia }) =>
+        `${referencia} está na oficina aguardando as peças necessárias para o reparo. Avisaremos assim que o serviço começar.`,
+    'aguardando_peça_-_rodando': ({ referencia }) =>
+        `${referencia} está aguardando a chegada das peças para o reparo. Avisaremos assim que o serviço começar.`,
+    liberado: ({ possessivo }) =>
+        `As peças ${possessivo} chegaram e em breve entraremos em contato para agendar o serviço.`,
+    agendado: ({ referencia, item }) => {
+        const data = formatarDataCurta(item.previsao);
+        return data
+            ? `${referencia} está agendado para o dia ${data}.`
+            : `${referencia} está com o serviço agendado. Em breve confirmaremos a data com você.`;
+    },
+    finalizado: ({ referencia }) =>
+        `${referencia} está em reparo aqui na oficina. Avisaremos assim que estiver pronto.`,
+    concluido: ({ referencia }) =>
+        `${referencia} está pronto para ser retirado. Pode passar na oficina para buscar — estamos à disposição!`
+};
+
+// Monta a mensagem enviada ao cliente, de acordo com a etapa do card.
+function montarMensagem(item, etapa, nomeColuna) {
+    const primeiroNome = String(item.cliente || '').trim().split(/\s+/)[0] || 'cliente';
+    const veiculo = String(item.carro || '').trim();
+    const placa = String(item.placa || '').trim();
+
+    const identificacao = veiculo && placa ? `${veiculo}, placa ${placa}` : (veiculo || placa);
+    const referencia = identificacao ? `Seu veículo ${identificacao}` : 'Seu veículo';
+    const possessivo = identificacao ? `do seu veículo ${identificacao}` : 'do seu veículo';
+
+    const gerar = MENSAGENS_ETAPA[etapa];
+    const corpo = gerar
+        ? gerar({ referencia, possessivo, item })
+        : `${referencia} está na etapa "${nomeColuna}". Avisaremos assim que houver novidades.`;
+
+    return `Olá, ${primeiroNome}! ${corpo}`;
+}
+
+async function enviarMensagemWhatsapp(item, mensagem) {
+    const response = await fetch(`${API_BASE_URL}/fluxos/${item.id}/whatsapp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mensagem })
+    });
+
+    if (!response.ok) {
+        const texto = await response.text();
+        throw new Error(texto || 'Não foi possível enviar a mensagem.');
+    }
+
+    return response.json();
+}
+
+// Pergunta se o cliente deve ser avisado. A ação (mover/concluir) já foi feita
+// antes desta chamada: "Enviar" manda a mensagem, "Não enviar" só fecha o aviso.
+async function oferecerEnvioWhatsapp(item, mensagemSugerida, opcoes = {}) {
+    const {
+        titulo = 'Avisar o cliente?',
+        avisoSemTelefone = 'Card movido. Cliente sem telefone cadastrado.'
+    } = opcoes;
+
+    if (!item.telefone) {
+        if (avisoSemTelefone) {
+            Swal.fire({
+                toast: true,
+                position: 'bottom-end',
+                icon: 'info',
+                title: avisoSemTelefone,
+                showConfirmButton: false,
+                timer: 3000,
+                timerProgressBar: true
+            });
+        }
+        return;
+    }
+
+    const resultado = await Swal.fire({
+        title: titulo,
+        html: `<p class="whatsapp-para">Enviar para <strong>${formatarTelefone(item.telefone)}</strong></p>`,
+        input: 'textarea',
+        inputValue: mensagemSugerida,
+        inputAttributes: {
+            'aria-label': 'Mensagem que será enviada ao cliente',
+            rows: 5
+        },
+        showDenyButton: true,
+        showCancelButton: false,
+        confirmButtonText: 'Enviar',
+        denyButtonText: 'Não enviar',
+        denyButtonColor: '#6b7280',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        preConfirm: (texto) => {
+            if (!texto || !texto.trim()) {
+                Swal.showValidationMessage('A mensagem não pode ficar vazia.');
+                return false;
+            }
+            return texto.trim();
+        }
+    });
+
+    if (!resultado.isConfirmed) {
+        return; // "Não enviar": o card permanece movido
+    }
+
+    try {
+        await enviarMensagemWhatsapp(item, resultado.value);
+        Swal.fire({
+            toast: true,
+            position: 'bottom-end',
+            icon: 'success',
+            title: 'Mensagem enviada!',
+            showConfirmButton: false,
+            timer: 3000,
+            timerProgressBar: true
+        });
+    } catch (error) {
+        console.error('Erro ao enviar mensagem:', error);
+        Swal.fire('Não enviado', error.message, 'error');
+    }
+}
 
 function Todo() {
     const [columns, setColumns] = useState({});
@@ -70,12 +204,13 @@ function Todo() {
             return;
         }
 
-        const movedItem = colunasFiltradas[source.droppableId].items[source.index];
-
         // Se o item foi movido para a mesma coluna (apenas reordenado)
         if (source.droppableId === destination.droppableId) {
             return;
         }
+
+        const movedItem = colunasFiltradas[source.droppableId].items[source.index];
+        const nomeColuna = columns[destination.droppableId]?.name || destination.droppableId;
 
         // Se o item foi movido para uma coluna DIFERENTE
         try {
@@ -93,16 +228,23 @@ function Todo() {
             });
 
             if (!response.ok) {
-                throw new Error('Falha ao atualizar o status no servidor');
+                const mensagem = await response.text();
+                throw new Error(mensagem || 'Falha ao atualizar o status no servidor');
             }
 
             // 5. Após a API confirmar a mudança, recarrega todos os dados do zero.
             // Esta é a forma mais segura de garantir que a tela reflita o estado real do banco de dados.
-            fetchData();
+            await fetchData();
+
+            // 6. Com o card já movido, pergunta se o cliente deve ser avisado.
+            await oferecerEnvioWhatsapp(
+                updatedItem,
+                montarMensagem(updatedItem, destination.droppableId, nomeColuna)
+            );
 
         } catch (error) {
             console.error("Erro ao mover o item:", error);
-            Swal.fire('Erro!', 'Não foi possível mover o item.', 'error');
+            Swal.fire('Erro!', error.message || 'Não foi possível mover o item.', 'error');
             // Se der erro, recarregue os dados para reverter visualmente a mudança
             fetchData();
         }
@@ -116,17 +258,36 @@ function Todo() {
                 body: JSON.stringify(dados)
             });
 
-            if (!response.ok) throw new Error("Erro ao adicionar");
+            if (!response.ok) {
+                const mensagem = await response.text();
+                throw new Error(mensagem || "Não foi possível adicionar o item.");
+            }
 
-            await buscarFluxos();
+            const criado = await response.json();
+            await fetchData();
+
+            // O card já foi criado: oferece o aviso com a mensagem da seção escolhida.
+            const nomeColuna = columns[dados.status]?.name || dados.status;
+            const itemCriado = { ...dados, id: criado.id };
+
+            await oferecerEnvioWhatsapp(
+                itemCriado,
+                montarMensagem(itemCriado, dados.status, nomeColuna),
+                { avisoSemTelefone: 'Card criado. Cliente sem telefone cadastrado.' }
+            );
 
         } catch (err) {
             console.error(err);
-            Swal.fire("Erro", "Não foi possível adicionar o item.", "error");
+            Swal.fire("Erro", err.message || "Não foi possível adicionar o item.", "error");
         }
     }
 
     async function onItemEdited(id, dadosAtualizados) {
+        // Guarda o estado anterior para saber se o card mudou de coluna pela edição
+        const anterior = Object.values(columns)
+            .flatMap(coluna => coluna.items)
+            .find(item => item.id === id);
+
         try {
             const response = await fetch(`${API_BASE_URL}/fluxos/${id}`, {
                 method: "PUT",
@@ -134,13 +295,27 @@ function Todo() {
                 body: JSON.stringify(dadosAtualizados)
             });
 
-            if (!response.ok) throw new Error("Erro ao editar");
+            if (!response.ok) {
+                const mensagem = await response.text();
+                throw new Error(mensagem || "Erro ao editar");
+            }
 
             await buscarFluxos();
 
+            // Se o status mudou pelo modal de edição, oferece o mesmo aviso do arrastar
+            if (anterior && anterior.status !== dadosAtualizados.status) {
+                const nomeColuna = columns[dadosAtualizados.status]?.name || dadosAtualizados.status;
+                const atualizado = { ...anterior, ...dadosAtualizados };
+
+                await oferecerEnvioWhatsapp(
+                    atualizado,
+                    montarMensagem(atualizado, dadosAtualizados.status, nomeColuna)
+                );
+            }
+
         } catch (error) {
             console.error("Erro ao editar item:", error);
-            Swal.fire("Erro", "Não foi possível editar o item.", "error");
+            Swal.fire("Erro", error.message || "Não foi possível editar o item.", "error");
         }
     }
 
@@ -278,22 +453,34 @@ function Todo() {
     }
 
     // ======= FILTRO APLICADO AO KANBAN =======
+    const termoBusca = busca.trim().toLowerCase();
+    const termoBuscaDigitos = busca.replace(/\D/g, '');
+
     const colunasFiltradas = {};
     for (const key in columns) {
         colunasFiltradas[key] = {
             ...columns[key],
-            items: columns[key].items.filter(item =>
-                item.cliente.toLowerCase().includes(busca.toLowerCase()) ||
-                item.carro.toLowerCase().includes(busca.toLowerCase()) ||
-                item.placa.toLowerCase().includes(busca.toLowerCase())
-            )
+            items: columns[key].items.filter(item => {
+                if (termoBusca === '') return true;
+
+                return (
+                    item.cliente.toLowerCase().includes(termoBusca) ||
+                    item.carro.toLowerCase().includes(termoBusca) ||
+                    item.placa.toLowerCase().includes(termoBusca) ||
+                    (item.corretor || '').toLowerCase().includes(termoBusca) ||
+                    (item.seguradora || '').toLowerCase().includes(termoBusca) ||
+                    // Telefone: compara os dígitos digitados ou o número formatado
+                    (termoBuscaDigitos !== '' && (item.telefone || '').includes(termoBuscaDigitos)) ||
+                    formatarTelefone(item.telefone).toLowerCase().includes(termoBusca)
+                );
+            })
         };
     }
 
     async function handleConcludeItem(item, deliveryDate) {
         try {
 
-            await fetch(`${API_BASE_URL}/fluxos/${item.id}`, {
+            const response = await fetch(`${API_BASE_URL}/fluxos/${item.id}`, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 // Atualiza o status e a data de entrega
@@ -303,23 +490,54 @@ function Todo() {
                 })
             });
 
-            Swal.fire('Concluído!', 'O veículo foi movido para a lista de concluídos.', 'success');
-            fetchData(); // Recarrega o quadro, fazendo o item desaparecer
+            if (!response.ok) {
+                const mensagem = await response.text();
+                throw new Error(mensagem || 'Falha ao concluir no servidor');
+            }
+
+            await fetchData(); // Recarrega o quadro, fazendo o item desaparecer
+
+            // Oferece o aviso de "veículo pronto" para o cliente
+            await oferecerEnvioWhatsapp(
+                item,
+                montarMensagem(item, 'concluido', 'Concluído'),
+                {
+                    titulo: 'Veículo concluído! Avisar o cliente?',
+                    avisoSemTelefone: 'Veículo concluído. Cliente sem telefone cadastrado.'
+                }
+            );
         } catch (error) {
-            Swal.fire('Erro!', 'Não foi possível concluir o veículo.', 'error');
+            console.error("Erro ao concluir veículo:", error);
+            Swal.fire('Erro!', error.message || 'Não foi possível concluir o veículo.', 'error');
         }
+    }
+
+    if (loading) {
+        return (
+            <div className="container">
+                <p className="loading">Carregando quadro...</p>
+            </div>
+        );
     }
 
     return (
         <div className="container">
-            <h1 className="title">Fluxo</h1>
-            <div className="subTitle">Arraste para reordenar</div>
+            <header className="board-header">
+                <div className="board-heading">
+                    <h1 className="title">Fluxo</h1>
+                    <p className="subTitle">Arraste os cards entre as colunas para atualizar o status.</p>
+                </div>
 
-            <SearchBar busca={busca} setBusca={setBusca} />
+                <div className="board-toolbar">
+                    <SearchBar busca={busca} setBusca={setBusca} />
 
-            <TodoForm onAddItem={onAddItem} columns={columns} />
+                    <TodoForm onAddItem={onAddItem} columns={columns} />
 
-            <button onClick={handleAddColumn} className="add-column-btn">Adicionar Coluna</button>
+                    <button type="button" onClick={handleAddColumn} className="add-column-btn">
+                        <FaPlus /> Coluna
+                    </button>
+                </div>
+            </header>
 
             <Kanban
                 columns={colunasFiltradas}

@@ -1,0 +1,21 @@
+# Dependências
+node_modules/
+
+# Ambiente / segredos
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Builds
+build/
+dist/
+frontend/build/
+
+# Sistema / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

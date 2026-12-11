@@ -6,10 +6,9 @@ function SearchBar({ busca, setBusca }) {
     <input
       className='searchBar'
       type="text"
-      placeholder="Buscar por cliente, carro ou placa..."
+      placeholder="Buscar por cliente, carro, placa ou telefone..."
       value={busca}
       onChange={(e) => setBusca(e.target.value)}
-      style={{ padding: '8px', width: '100%', marginBottom: '10px' }}
     />
   );
 }

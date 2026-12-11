@@ -1,6 +1,9 @@
 // components/TodoForm.js
-import React from "react";
+import { FaPlus } from "react-icons/fa";
 import Swal from "sweetalert2";
+import { apenasDigitos, ligarMascaraTelefone, telefoneValido } from "../utils/telefone";
+import { formatarPlaca, ligarMascaraPlaca, placaValida } from "../utils/placa";
+import { SEGURADORAS } from "../utils/seguradora";
 
 function TodoForm({ onAddItem, columns }) {
 
@@ -12,35 +15,73 @@ function TodoForm({ onAddItem, columns }) {
     }).join(''); // .join('') transforma o array em uma string única de HTML
   };
 
+  const opcoesSeguradora = SEGURADORAS
+    .map(s => `<option value="${s}">${s}</option>`)
+    .join('');
+
   const handleAddClick = () => {
     Swal.fire({
-      title: "Novo Cliente",
+      title: "Novo card",
       html: `
-        <input id="cliente" class="swal2-input" placeholder="Nome do cliente">
-        <input id="carro" class="swal2-input" placeholder="Carro">
-        <input id="placa" class="swal2-input" placeholder="Placa">
-        <input id="previsao" type="date" class="swal2-input">
-        <select id="status" class="swal2-input">
-          ${generateColumnOptions()} {/* 3. Chame a função para inserir as opções aqui */}
-        </select>
+        <div class="swal-form-grid">
+          <input id="cliente" class="swal2-input" placeholder="Cliente" autocomplete="off">
+          <input id="corretor" class="swal2-input" placeholder="Corretor (opcional)" autocomplete="off">
+          <input id="placa" class="swal2-input" placeholder="Placa (ABC-1234)" autocomplete="off" spellcheck="false">
+          <select id="seguradora" class="swal2-input">
+            <option value="" disabled selected hidden>Seguradora</option>
+            ${opcoesSeguradora}
+          </select>
+          <input id="carro" class="swal2-input" placeholder="Veículo" autocomplete="off">
+          <input id="telefone" type="tel" class="swal2-input" placeholder="Telefone (opcional)" autocomplete="off">
+          <input id="previsao" type="date" class="swal2-input" title="Previsão">
+          <select id="status" class="swal2-input">
+            ${generateColumnOptions()}
+          </select>
+        </div>
       `,
+      didOpen: () => {
+        ligarMascaraPlaca(document.getElementById("placa"));
+        ligarMascaraTelefone(document.getElementById("telefone"));
+      },
       focusConfirm: false,
       showCancelButton: true,
       confirmButtonText: "Adicionar",
       cancelButtonText: "Cancelar",
       preConfirm: () => {
-        const cliente = document.getElementById("cliente").value;
-        const carro = document.getElementById("carro").value;
+        const cliente = document.getElementById("cliente").value.trim();
+        const corretor = document.getElementById("corretor").value.trim();
         const placa = document.getElementById("placa").value;
+        const seguradora = document.getElementById("seguradora").value;
+        const carro = document.getElementById("carro").value.trim();
+        const telefone = document.getElementById("telefone").value;
         const previsao = document.getElementById("previsao").value;
         const status = document.getElementById("status").value;
 
-        if (!cliente || !carro || !placa || !previsao || !status) {
-          Swal.showValidationMessage("Todos os campos são obrigatórios");
+        if (!cliente || !carro || !placa || !seguradora || !previsao || !status) {
+          Swal.showValidationMessage("Preencha cliente, veículo, placa, seguradora, previsão e seção");
           return false;
         }
 
-        return { cliente, carro, placa, previsao, status };
+        if (!placaValida(placa)) {
+          Swal.showValidationMessage("Placa inválida. Informe 7 caracteres, como ABC-1234");
+          return false;
+        }
+
+        if (!telefoneValido(telefone)) {
+          Swal.showValidationMessage("Telefone inválido. Use DDD + número (10 ou 11 dígitos).");
+          return false;
+        }
+
+        return {
+          cliente,
+          corretor: corretor || null,
+          placa: formatarPlaca(placa),
+          seguradora,
+          carro,
+          telefone: apenasDigitos(telefone),
+          previsao,
+          status
+        };
       }
     }).then((result) => {
       if (result.isConfirmed && result.value) {
@@ -51,7 +92,9 @@ function TodoForm({ onAddItem, columns }) {
 
   return (
     <div className="form">
-      <button className="btn" onClick={handleAddClick}>+</button>
+      <button type="button" className="btn btn-primary" onClick={handleAddClick}>
+        <FaPlus /> Novo card
+      </button>
     </div>
   );
 }

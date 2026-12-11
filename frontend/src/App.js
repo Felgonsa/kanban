@@ -1,17 +1,18 @@
 // src/App.js
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route, Link } from 'react-router-dom';
-import Todo from './Todo'; // Sua página principal do Kanban
-import Concluidos from './Concluidos'; // A nova página que vamos criar
-import './App.css'; // Um novo arquivo CSS para o layout principal
+import { BrowserRouter as Router, NavLink, Route, Routes } from 'react-router-dom';
+import Concluidos from './Concluidos'; // Página de veículos entregues
+import Todo from './Todo'; // Página principal do Kanban
+import './App.css'; // Layout principal (nav, container)
 
 function App() {
   return (
     <Router>
       <div className="app-container">
         <nav className="main-nav">
-          <Link to="/">Quadro Kanban</Link>
-          <Link to="/concluidos">Veículos Concluídos</Link>
+          <span className="nav-brand">Fluxo</span>
+          <NavLink to="/" end>Quadro Kanban</NavLink>
+          <NavLink to="/concluidos">Veículos Concluídos</NavLink>
         </nav>
         <main>
           <Routes>

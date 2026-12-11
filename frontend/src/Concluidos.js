@@ -1,22 +1,23 @@
 // src/Concluidos.js (Versão com TanStack Table)
 
-import React, { useEffect, useState, useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 // 1. Importe os novos ícones para ordenação
-import { FaUndo, FaSort, FaSortUp, FaSortDown } from 'react-icons/fa';
-import './Concluidos.css';
 import { CSVLink } from "react-csv";
+import { FaSort, FaSortDown, FaSortUp, FaUndo } from 'react-icons/fa';
+import './Concluidos.css';
 
 // 2. Importe tudo que precisamos da TanStack Table
 import {
-    useReactTable,
-    getCoreRowModel,
-    getFilteredRowModel,
-    getSortedRowModel,
     flexRender,
+    getCoreRowModel,
+    getSortedRowModel,
+    useReactTable
 } from '@tanstack/react-table';
 
-const API_BASE_URL = "http://127.0.0.1:5000/api";
+// Usa REACT_APP_API_URL se definida; caso contrário, aponta para o host que abriu a página.
+const API_BASE_URL = process.env.REACT_APP_API_URL ||
+  `${window.location.protocol}//${window.location.hostname}:5000/api`;
 
 const parseDate = (dateString) => {
     if (!dateString) return null;
@@ -67,7 +68,7 @@ function Concluidos() {
     }, [fetchData]);
 
     // Sua função handleReativar também continua a mesma
-    const handleReativar = async (carro) => {
+    const handleReativar = useCallback(async (carro) => {
         const opcoesDeColuna = Object.entries(colunas).reduce((acc, [id, data]) => {
             acc[id] = data.name;
             return acc;
@@ -95,13 +96,14 @@ function Concluidos() {
                 Swal.fire('Erro!', 'Não foi possível reativar o veículo.', 'error');
             }
         }
-    };
+    }, [colunas, fetchData]);
 
     // 4. MUDANÇA PRINCIPAL: Definição das colunas para a TanStack Table
     const columns = useMemo(() => [
         {
             accessorKey: 'id',
             header: '#',
+            enableSorting: false,
             cell: ({ row }) => row.index + 1,
         },
         {
@@ -139,6 +141,7 @@ function Concluidos() {
         }, {
             id: 'actions',
             header: 'Ações',
+            enableSorting: false,
             cell: ({ row }) => (
                 <button
                     className="action-button reactivate-button"
@@ -149,7 +152,7 @@ function Concluidos() {
                 </button>
             ),
         },
-    ], [colunas]); // A dependência 'colunas' é importante para a função handleReativar
+    ], [colunas, handleReativar]); // A dependência 'colunas' é importante para a função handleReativar
 
     const filteredCarros = useMemo(() => {
         let filteredData = [...carros];
@@ -237,12 +240,12 @@ function Concluidos() {
                     target="_blank"
                     separator={";"}
                 >
-                    DOWNLOAD
+                    Baixar CSV
                 </CSVLink>
             </div>
 
 
-            <div className="table-filters">
+            <div className="filters-bar">
                 <input
                     type="text"
                     value={globalFilter}
@@ -251,55 +254,61 @@ function Concluidos() {
                     className="global-filter-input"
                 />
 
+                <div className="date-filter">
+                    <label>De:</label>
+                    <input
+                        type="date"
+                        value={dateRange.from}
+                        onChange={e => setDateRange(prev => ({ ...prev, from: e.target.value }))}
+                    />
+                    <label>Até:</label>
+                    <input
+                        type="date"
+                        value={dateRange.to}
+                        onChange={e => setDateRange(prev => ({ ...prev, to: e.target.value }))}
+                    />
+                </div>
 
+                <button type="button" onClick={handleClearFilters} className="clear-filters-btn">
+                    Limpar
+                </button>
             </div>
-            <div className="date-filter">
-                <label>De:</label>
-                <input
-                    type="date"
-                    value={dateRange.from}
-                    onChange={e => setDateRange(prev => ({ ...prev, from: e.target.value }))}
-                />
-                <label>Até:</label>
-                <input
-                    type="date"
-                    value={dateRange.to}
-                    onChange={e => setDateRange(prev => ({ ...prev, to: e.target.value }))}
-                />
-            </div>
-            <button onClick={handleClearFilters} className="clear-filters-btn">
-                Limpar
-            </button>
 
-            <table className="concluidos-table">
-                <thead>
-                    {table.getHeaderGroups().map(headerGroup => (
-                        <tr key={headerGroup.id}>
-                            {headerGroup.headers.map(header => (
-                                <th key={header.id} onClick={header.column.getToggleSortingHandler()}>
-                                    {flexRender(header.column.columnDef.header, header.getContext())}
-                                    {/* Lógica para mostrar o ícone de ordenação */}
-                                    {{
-                                        asc: <FaSortUp />,
-                                        desc: <FaSortDown />,
-                                    }[header.column.getIsSorted()] ?? <FaSort />}
-                                </th>
-                            ))}
-                        </tr>
-                    ))}
-                </thead>
-                <tbody>
-                    {table.getRowModel().rows.map(row => (
-                        <tr key={row.id}>
-                            {row.getVisibleCells().map(cell => (
-                                <td key={cell.id}>
-                                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                </td>
-                            ))}
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
+            <div className="table-wrapper">
+                <table className="concluidos-table">
+                    <thead>
+                        {table.getHeaderGroups().map(headerGroup => (
+                            <tr key={headerGroup.id}>
+                                {headerGroup.headers.map(header => (
+                                    <th
+                                        key={header.id}
+                                        onClick={header.column.getCanSort() ? header.column.getToggleSortingHandler() : undefined}
+                                        className={header.column.getCanSort() ? 'is-sortable' : ''}
+                                    >
+                                        {flexRender(header.column.columnDef.header, header.getContext())}
+                                        {/* Lógica para mostrar o ícone de ordenação */}
+                                        {header.column.getCanSort() && ({
+                                            asc: <FaSortUp />,
+                                            desc: <FaSortDown />,
+                                        }[header.column.getIsSorted()] ?? <FaSort />)}
+                                    </th>
+                                ))}
+                            </tr>
+                        ))}
+                    </thead>
+                    <tbody>
+                        {table.getRowModel().rows.map(row => (
+                            <tr key={row.id}>
+                                {row.getVisibleCells().map(cell => (
+                                    <td key={cell.id}>
+                                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 }

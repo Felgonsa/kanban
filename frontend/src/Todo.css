@@ -1,35 +1,477 @@
+/* ==========================================================
+   Base / layout
+   ========================================================== */
 body {
   background-color: #0e0e16;
-  color: white;
-  font-family: "Arial", sans-serif;
-  display: flex;
-  justify-content: center;
-  height: 120vh;
-  padding: 0;
+  color: #e7e9f3;
+  font-family: "Segoe UI", Arial, sans-serif;
   margin: 0;
+  min-height: 100vh;
   overflow-x: hidden;
 }
 
-.title {
+.container {
+  width: 100%;
+  max-width: 1800px;
+  margin: 0 auto;
+  padding: 18px 16px 24px;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.loading {
   text-align: center;
-  font-size: 2rem;
-  margin-bottom: 20px;
+  color: #9aa0b4;
+  padding: 60px 0;
+  font-size: 0.95rem;
+}
+
+/* ==========================================================
+   Cabeçalho do quadro
+   ========================================================== */
+.board-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+
+.board-heading {
+  min-width: 0;
+}
+
+.title {
+  margin: 0 0 2px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .subTitle {
-  text-align: center;
-  font-size: 1.2rem;
-  margin-bottom: 20px;
-  opacity: 0.5;
+  margin: 0;
+  font-size: 0.8rem;
+  color: #8b90a8;
+}
+
+.board-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================
+   Campos e botões
+   ========================================================== */
+.searchBar {
+  width: 300px;
+  max-width: 55vw;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid #2a2a3a;
+  background-color: #16161f;
+  color: #e7e9f3;
+  font-size: 0.88rem;
+  font-family: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.searchBar::placeholder {
+  color: #6f7590;
+}
+
+.searchBar:focus {
+  outline: none;
+  border-color: #4f8ef7;
+  box-shadow: 0 0 0 3px rgba(79, 142, 247, 0.18);
 }
 
 .form {
   display: flex;
-  justify-content: center;
   align-items: center;
-  margin-bottom: 20px;
 }
 
+.btn,
+.add-column-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 13px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-family: inherit;
+  color: #e7e9f3;
+  background-color: #26263a;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s, transform 0.1s;
+}
+
+.btn:hover,
+.add-column-btn:hover {
+  background-color: #313148;
+}
+
+.btn:active,
+.add-column-btn:active {
+  transform: translateY(1px);
+}
+
+.btn-primary,
+.add-column-btn {
+  background-color: #4caf50;
+  color: #fff;
+}
+
+.btn-primary:hover,
+.add-column-btn:hover {
+  background-color: #45a049;
+}
+
+/* ==========================================================
+   Quadro e colunas
+   ========================================================== */
+.kanbanBoard {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 10px;
+  box-sizing: border-box;
+}
+
+.kanbanColumn {
+  flex: 1 1 250px;
+  min-width: 250px;
+  max-width: 400px;
+  min-height: 240px;
+  max-height: 100%;
+  box-sizing: border-box;
+  padding: 0 8px 8px;
+  background-color: #14141d;
+  border: 1px solid #262634;
+  border-radius: 14px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.kanbanColumn:hover {
+  border-color: #32324a;
+}
+
+.kanbanColumn.is-dragging-over {
+  border-color: #4f8ef7;
+  background-color: #171726;
+  box-shadow: inset 0 0 0 1px rgba(79, 142, 247, 0.35);
+}
+
+.column-header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 4px;
+  min-height: 54px;
+  margin: 0 -8px 8px;
+  padding: 8px;
+  background-color: #14141d;
+  border-bottom: 1px solid #262634;
+  border-radius: 14px 14px 0 0;
+}
+
+.column-header h3 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #e7e9f3;
+}
+
+.column-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: center;
+}
+
+.column-count {
+  flex: 0 0 auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: #26263a;
+  color: #b9bed6;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.column-order-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.column-actions {
+  display: flex;
+  gap: 1px;
+}
+
+.column-order-actions button,
+.column-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 19px;
+  padding: 0;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #7d8299;
+  font-size: 9px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.column-order-actions button:hover,
+.column-actions button:hover {
+  background-color: #26263a;
+  color: #e7e9f3;
+}
+
+.column-actions button:last-child:hover {
+  background-color: rgba(229, 72, 77, 0.18);
+  color: #ff6b6b;
+}
+
+.column-empty {
+  margin: 4px 0;
+  padding: 18px 8px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #6f7590;
+  border: 1px dashed #2f2f42;
+  border-radius: 10px;
+}
+
+/* ==========================================================
+   Cards
+   ========================================================== */
+.listItem {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 7px;
+  padding: 8px 9px;
+  background-color: #1c1c2e;
+  border: 1px solid #26263a;
+  border-left: 3px solid #3b3b52;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  transition: border-color 0.12s, box-shadow 0.12s;
+  overflow-wrap: anywhere;
+}
+
+.listItem:hover {
+  border-color: #3a3a55;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.item-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.item-client {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.22;
+  color: #ffffff;
+}
+
+.item-car {
+  font-size: 0.79rem;
+  line-height: 1.25;
+  color: #a9aec6;
+}
+
+/* Seguradora • Corretor */
+.item-tags {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  color: #8b90a8;
+}
+
+.item-insurer {
+  font-weight: 600;
+  color: #b7bcd4;
+  white-space: nowrap;
+}
+
+.item-broker {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-sep {
+  opacity: 0.6;
+}
+
+.item-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.74rem;
+  line-height: 1.2;
+  color: #8b90a8;
+}
+
+.item-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.item-plate {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background-color: #26263a;
+  color: #c9cde0;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.item-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #9aa0b4;
+  white-space: nowrap;
+}
+
+/* Cores por prazo */
+.listItem.noPrazo {
+  border-left-color: #3fb950;
+}
+
+.listItem.hoje {
+  background-color: #f5b301;
+  border-color: #ffd60a;
+  border-left-color: #1b1b1b;
+  color: #1b1b1b;
+}
+
+.listItem.atrasado {
+  background-color: #e5484d;
+  border-color: #ff7b7f;
+  border-left-color: #ffffff;
+  color: #ffffff;
+}
+
+.listItem.hoje .item-client,
+.listItem.atrasado .item-client {
+  color: inherit;
+}
+
+.listItem.hoje .item-car,
+.listItem.atrasado .item-car,
+.listItem.hoje .item-tags,
+.listItem.atrasado .item-tags,
+.listItem.hoje .item-insurer,
+.listItem.atrasado .item-insurer,
+.listItem.hoje .item-phone,
+.listItem.atrasado .item-phone,
+.listItem.hoje .item-date,
+.listItem.atrasado .item-date {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.listItem.hoje .item-plate,
+.listItem.atrasado .item-plate {
+  background-color: rgba(0, 0, 0, 0.18);
+  color: inherit;
+}
+
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex: 0 0 auto;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: #a6abc2;
+  font-size: 0.76rem;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, transform 0.1s;
+}
+
+.button:hover {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.button:active {
+  transform: scale(0.94);
+}
+
+.button-conclude {
+  color: #3fb950;
+}
+
+.listItem.hoje .button,
+.listItem.atrasado .button {
+  color: inherit;
+}
+
+/* ==========================================================
+   Legado (componentes não usados hoje)
+   ========================================================== */
 .input {
   width: 60%;
   padding: 10px;
@@ -40,95 +482,18 @@ body {
   font-family: inherit;
   background-color: #ffffff;
   color: #000000;
-  line-height: 1.5;
-  resize: none;
-  overflow-y: auto;
-  box-shadow: 0 0 5px rgba(0, 0, 0, 0.1);
-}
-
-.input:focus {
-  outline: none;
-  box-shadow: -5px -5px 10px rgb(22, 22, 22);
-  background-color: #f9f9f9;
-}
-
-.form button {
-  background-color: #4caf50;
-  border: none;
-  color: white;
-  text-align: center;
-  font-size: 2rem;
-  margin-left: 10px;
-  cursor: pointer;
-  width: 50px;
-  height: 50px;
-  border-radius: 100%;
-}
-
-.column-header {
-  position: sticky;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 10px;
-  display: flex;
-  align-items: center;
-}
-
-.column-header h3 {
-  flex-grow: 1; 
-  text-align: center;
-  margin: 0 10px;
-}
-.column-order-actions button, .column-actions button {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 14px;
-  color: #555;
-  padding: 5px;
-}
-
-.column-order-actions, .column-actions {
-  display: flex;
-}
-
-
-.add-column-btn {
-  margin: 10px;
-  padding: 8px 12px;
-  cursor: pointer;
-  border: none;
-  border-radius: 5px;
-  background-color: #4caf50;
-  color: white;
-}
-.completed {
-  text-decoration: line-through;
-  opacity: 0.6;
-  color: gray;
 }
 
 .list {
   list-style: none;
   padding: 0;
   margin: 0;
-  width: 60rem;
 }
 
-.listItem {
-  background-color: #1c1c2e;
-  margin-bottom: 10px;
-  padding: 10px 15px;
-  border-radius: 8px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  transition: 0.3s ease;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
-  word-break: break-word;
-  white-space: normal;
-  max-width: 100%;
+.completed {
+  text-decoration: line-through;
+  opacity: 0.6;
+  color: gray;
 }
 
 .editItem {
@@ -141,171 +506,113 @@ body {
   padding: 3px;
 }
 
-.list li.done {
-  text-decoration: line-through;
-  opacity: 0.6;
-  color: #aaa;
-  background-color: #2d2d2d;
-}
-
-.buttons {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.button {
-  background-color: transparent;
-  border: none;
-  color: white;
-  font-size: 1.2rem;
-  margin-left: 10px;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.button:hover {
-  transform: scale(1.2);
-}
-
 .custom-popup {
   background-color: #0e0e16;
   color: white;
 }
 
-.kanbanBoard {
-  display: flex;
-  flex-wrap: wrap; /* Permite que as colunas quebrem para a próxima linha */
-  justify-content: center; /* Alinha as colunas à esquerda, o que é melhor para quebra de linha */
-  gap: 20px;
+/* ==========================================================
+   Popup de envio de WhatsApp
+   ========================================================== */
+.whatsapp-para {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.swal2-textarea {
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+/* ==========================================================
+   Formulário em 2 colunas (cadastro / edição do card)
+   ========================================================== */
+.swal-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+  text-align: left;
+}
+
+.swal-form-grid .swal2-input,
+.swal-form-grid .swal2-select {
   width: 100%;
+  margin: 0;
+  height: auto;
+  min-height: 40px;
+  padding: 8px 10px;
+  font-size: 0.9rem;
 }
 
-.kanbanColumn {
-  padding: 15px;
-  border-radius: 10px;
-  min-width: 21%;
-  max-width: 21%;
-  flex: 1;
-  min-height: 60vh;
-  max-height: 60vh;
-  overflow-x: auto;
-  border: 1px solid #444444;
-}
-
-.kanbanItem{
-  background-color: #1c1c2e;
- 
-  border-radius: 8px;
-  margin-bottom: 10px;
-  cursor: pointer;
-  transition: background-color 0.3s ease;
-}
-
-.atrasado {
-  background-color: #ff4d4d;
-}
-
-.hoje{
-  background-color: #ffcc00;
-}
-.searchBar{
-  width: 100px;
-  padding: 10px;
-  border-radius: 10px;
-  border: none;
-  font-size: 1.1rem;
-  background-color: #ffffff;
-  color: #000000;
-  
-}
-
-/* Scrollbar padrão (WebKit) */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-/* Fundo da barra */
-::-webkit-scrollbar-track {
-  background: #f1f1f1;
-  border-radius: 10px;
-}
-
-/* Parte móvel da barra */
-::-webkit-scrollbar-thumb {
-  background-color: #c4c4c4;
-  border-radius: 10px;
-  transition: background-color 0.3s;
-}
-
-/* Ao passar o mouse */
-::-webkit-scrollbar-thumb:hover {
-  background-color: #888;
-}
-
-
-
-/* Para telas menores que 1024px (tablets e notebooks pequenos) */
-@media (max-width: 1024px) {
-  .input {
-    width: 80%;
-  }
-
-  .list {
-    width: 90%;
-  }
-
-  .editItem {
-    width: 100%;
-  }
-}
-
-/* Para telas menores que 768px (celulares grandes e tablets em retrato) */
-@media (max-width: 768px) {
-  .form {
-    flex-direction: column;
-  }
-
-  .input {
-    width: 100%;
-    margin-right: 0;
-    margin-bottom: 10px;
-  }
-
-  .form button {
-    width: 40%;
-    border-radius: 10px;
-    font-size: 1.5rem;
-  }
-
-  .list {
-    width: 80vw;
-  }
-
-  .listItem {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .buttons {
-    justify-content: center;
-    width: 100%;
-    margin-top: 10px;
-  }
-}
-
-/* Para telas menores que 480px (celulares pequenos) */
 @media (max-width: 480px) {
+  .swal-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================
+   Scrollbars
+   ========================================================== */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #2f2f45;
+  border: 2px solid #0e0e16;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #3d3d5a;
+}
+
+/* ==========================================================
+   Responsivo
+   ========================================================== */
+@media (max-width: 900px) {
+  .board-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .board-toolbar {
+    width: 100%;
+  }
+
+  .searchBar {
+    flex: 1 1 200px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 14px 10px 20px;
+  }
+
   .title {
-    font-size: 1.5rem;
-  }
-
-  .button {
-    font-size: 1rem;
-  }
-
-  .form button {
     font-size: 1.3rem;
+  }
+
+  .btn,
+  .add-column-btn {
+    padding: 8px 11px;
+    font-size: 0.82rem;
+  }
+
+  .kanbanColumn {
+    flex: 0 0 82vw;
+    min-width: 0;
+    max-width: none;
   }
 }

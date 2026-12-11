@@ -2,13 +2,120 @@ const express = require('express');
 const router = express.Router();
 const pool = require('./db');
 
+// Normaliza uma data para o formato ISO (YYYY-MM-DD).
+// Aceita 'YYYY-MM-DD' (com ou sem hora) e 'DD/MM/YYYY'.
+// Retorna null se a data for inválida.
+function normalizeDate(value) {
+  if (!value) return null;
+
+  const texto = String(value).trim();
+  let iso = null;
+
+  const isoMatch = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    iso = `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+  } else {
+    const brMatch = texto.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (brMatch) {
+      iso = `${brMatch[3]}-${brMatch[2]}-${brMatch[1]}`;
+    }
+  }
+
+  if (!iso) return null;
+
+  // Rejeita datas impossíveis (ex: 31/02/2026)
+  const [ano, mes, dia] = iso.split('-').map(Number);
+  const data = new Date(Date.UTC(ano, mes - 1, dia));
+  const valida =
+    data.getUTCFullYear() === ano &&
+    data.getUTCMonth() === mes - 1 &&
+    data.getUTCDate() === dia;
+
+  return valida ? iso : null;
+}
+
+// Normaliza o telefone para apenas dígitos.
+// Vazio/ausente vira null (campo opcional); fora de 10 a 13 dígitos é inválido.
+function parsePhone(value) {
+  if (value === undefined || value === null) return { ok: true, value: null };
+
+  const digitos = String(value).replace(/\D/g, '');
+  if (digitos === '') return { ok: true, value: null };
+  if (digitos.length < 10 || digitos.length > 13) return { ok: false, value: null };
+
+  return { ok: true, value: digitos };
+}
+
+// Seguradoras aceitas pelo sistema
+const SEGURADORAS = ['Allianz', 'HDI', 'Yelum', 'Porto', 'Particular', 'Azul', 'Itaú'];
+const LISTA_SEGURADORAS = `Seguradora inválida. Use: ${SEGURADORAS.join(', ')}.`;
+
+// Compara ignorando acentos e maiúsculas: "itau" e "ITAÚ" viram "itau".
+function normalizarTexto(valor) {
+  return String(valor || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+// Valida/limpa a seguradora (aceita qualquer capitalização e devolve o nome padrão).
+function parseSeguradora(value) {
+  if (value === undefined || value === null) return { ok: true, informed: false, value: null };
+
+  const texto = String(value).trim();
+  if (texto === '') return { ok: true, informed: true, value: null };
+
+  const encontrada = SEGURADORAS.find(s => normalizarTexto(s) === normalizarTexto(texto));
+  return encontrada
+    ? { ok: true, informed: true, value: encontrada }
+    : { ok: false, informed: true, value: null };
+}
+
+const PLACA_FORMATADA = /^[A-Z0-9]{3}-[A-Z0-9]{4}$/;
+
+// Padroniza a placa para 'XXX-XXXX' (letras ou números, sem restrição de padrão).
+function parsePlaca(value) {
+  const limpa = String(value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+  if (limpa.length !== 7) {
+    return { ok: false, value: null, motivo: 'Placa inválida. Informe 7 caracteres, como ABC-1234.' };
+  }
+
+  const formatada = `${limpa.slice(0, 3)}-${limpa.slice(3)}`;
+
+  if (!PLACA_FORMATADA.test(formatada)) {
+    return { ok: false, value: null, motivo: 'Placa inválida. Informe 7 caracteres, como ABC-1234.' };
+  }
+
+  return { ok: true, value: formatada };
+}
+
+// Adiciona o código do Brasil (55) quando o número foi digitado sem ele.
+function paraNumeroWhatsapp(telefone) {
+  const digitos = String(telefone).replace(/\D/g, '');
+
+  if (digitos.startsWith('55') && (digitos.length === 12 || digitos.length === 13)) {
+    return digitos;
+  }
+  if (digitos.length === 10 || digitos.length === 11) {
+    return `55${digitos}`;
+  }
+  return digitos;
+}
+
+// Configuração da Evolution API (WhatsApp)
+const EVOLUTION_URL = (process.env.EVOLUTION_API_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '');
+const EVOLUTION_KEY = process.env.EVOLUTION_API_KEY || '';
+const EVOLUTION_INSTANCE = process.env.EVOLUTION_INSTANCE || 'whatsapp';
+
 // Listar todos os fluxos
 router.get('/', async (req, res) => {
   try {
    const result = await pool.query(`
       SELECT 
-        id, cliente, carro, placa, status, 
-        TO_CHAR(previsao, 'DD/MM/YYYY') AS previsao
+        id, cliente, corretor, seguradora, carro, placa, status, telefone,
+        TO_CHAR(previsao, 'YYYY-MM-DD') AS previsao
       FROM fluxo
       WHERE status NOT IN ('entregue', 'concluido')  
       ORDER BY id ASC
@@ -22,11 +129,41 @@ router.get('/', async (req, res) => {
 
 
 router.post('/', async (req, res) => {
-  const { cliente, carro, placa, status, previsao } = req.body;
+  const { cliente, carro, status, previsao } = req.body;
+  const corretor = String(req.body.corretor || '').trim() || null;
+  const telefone = parsePhone(req.body.telefone);
+  const seguradora = parseSeguradora(req.body.seguradora);
+  const placa = parsePlaca(req.body.placa);
+
+  const previsaoISO = normalizeDate(previsao);
+
+  if (!cliente || !carro || !status || !previsaoISO) {
+    return res.status(400).send('Dados inválidos: cliente, veículo, seção e previsão são obrigatórios.');
+  }
+
+  if (!placa.ok) {
+    return res.status(400).send(placa.motivo);
+  }
+
+  if (!seguradora.ok || !seguradora.value) {
+    return res.status(400).send(LISTA_SEGURADORAS);
+  }
+
+  if (!telefone.ok) {
+    return res.status(400).send('Telefone inválido. Use DDD + número (10 ou 11 dígitos).');
+  }
+
   try {
+    const coluna = await pool.query('SELECT 1 FROM colunas WHERE id = $1', [status]);
+    if (coluna.rows.length === 0) {
+      return res.status(400).send('Seção inválida.');
+    }
+
     const result = await pool.query(
-      'INSERT INTO fluxo (cliente, carro, placa, status, previsao) VALUES ($1, $2, $3, $4, $5) RETURNING *',
-      [cliente, carro, placa, status, previsao]
+      `INSERT INTO fluxo (cliente, corretor, seguradora, carro, placa, status, previsao, telefone)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [String(cliente).trim(), corretor, seguradora.value, String(carro).trim(),
+        placa.value, status, previsaoISO, telefone.value]
     );
     res.status(201).json(result.rows[0]);
   } catch (error) {
@@ -42,41 +179,151 @@ router.put('/:id', async (req, res) => {
     const { id } = req.params;
     const { cliente, carro, placa, status, previsao, data_entrega } = req.body;
 
-    // Cenário 1: A requisição é para CONCLUIR um item
-    if (status === 'concluido' && data_entrega) {
-        try {
+    if (!status) {
+        return res.status(400).send('O campo status é obrigatório.');
+    }
+
+    try {
+        // Valida a coluna de destino para evitar cards que "desaparecem" do quadro
+        if (status !== 'concluido') {
+            const coluna = await pool.query('SELECT 1 FROM colunas WHERE id = $1', [status]);
+            if (coluna.rows.length === 0) {
+                return res.status(400).send('Coluna de destino inválida.');
+            }
+        }
+
+        // Cenário 1: CONCLUIR um item
+        if (status === 'concluido') {
+            const entregaISO = normalizeDate(data_entrega);
+            if (!entregaISO) {
+                return res.status(400).send('Informe uma data de entrega válida para concluir o veículo.');
+            }
+
             await pool.query(
                 'UPDATE fluxo SET status = $1, data_entrega = $2 WHERE id = $3',
-                [status, data_entrega, id]
+                [status, entregaISO, id]
             );
             return res.status(204).send();
-        } catch (error) {
-            return res.status(500).send('Erro no servidor ao concluir o fluxo.');
         }
-    }
-    if (status !== 'concluido' && !cliente) {
-        try {
-            // Atualiza o status e zera a data de entrega
+
+        // Cenário 2: ALTERAR APENAS O STATUS (arrastar no quadro ou reativar)
+        // Identificado pela ausência dos dados do card no corpo da requisição.
+        if (!cliente) {
             await pool.query(
                 'UPDATE fluxo SET status = $1, data_entrega = NULL WHERE id = $2',
                 [status, id]
             );
             return res.status(204).send();
-        } catch (error) {
-            return res.status(500).send('Erro no servidor ao reativar o fluxo.');
         }
-    }
 
-    // Cenário 3: É uma EDIÇÃO NORMAL de um card
-    try {
+        // Cenário 3: EDIÇÃO NORMAL do card
+        // (o arrastar no quadro também cai aqui, pois o front envia o card completo)
+        const previsaoISO = normalizeDate(previsao);
+        const previsaoInformada = previsao !== undefined && previsao !== null && previsao !== '';
+
+        if (previsaoInformada && !previsaoISO) {
+            return res.status(400).send('Informe uma data de previsão válida.');
+        }
+
+        // O telefone só é alterado quando o campo é enviado, para não apagar
+        // o número em atualizações que não o incluem.
+        const telefoneInformado = Object.prototype.hasOwnProperty.call(req.body, 'telefone');
+        const telefone = parsePhone(req.body.telefone);
+
+        if (telefoneInformado && !telefone.ok) {
+            return res.status(400).send('Telefone inválido. Use DDD + número (10 ou 11 dígitos).');
+        }
+
+        // Corretor e seguradora seguem a mesma regra: só mudam se vierem no corpo.
+        const corretorInformado = Object.prototype.hasOwnProperty.call(req.body, 'corretor');
+        const corretor = corretorInformado ? (String(req.body.corretor || '').trim() || null) : null;
+
+        const seguradoraInformada = Object.prototype.hasOwnProperty.call(req.body, 'seguradora');
+        const seguradora = parseSeguradora(req.body.seguradora);
+
+        if (seguradoraInformada && !seguradora.ok) {
+            return res.status(400).send(LISTA_SEGURADORAS);
+        }
+
+        // Padroniza quando possível; se não der, mantém o texto enviado.
+        const placaNormalizada = parsePlaca(placa);
+        const placaFinal = placaNormalizada.ok
+            ? placaNormalizada.value
+            : String(placa || '').trim().toUpperCase();
+
         await pool.query(
-            'UPDATE fluxo SET cliente=$1, carro=$2, placa=$3, status=$4, previsao=$5 WHERE id=$6',
-            [cliente, carro, placa, status, previsao, id]
+            `UPDATE fluxo
+                SET cliente = $1, carro = $2, placa = $3, status = $4,
+                    previsao = COALESCE($5::date, previsao),
+                    telefone = CASE WHEN $6 THEN $7 ELSE telefone END,
+                    corretor = CASE WHEN $8 THEN $9 ELSE corretor END,
+                    seguradora = CASE WHEN $10 THEN $11 ELSE seguradora END,
+                    data_entrega = NULL
+              WHERE id = $12`,
+            [cliente, carro, placaFinal, status, previsaoISO, telefoneInformado, telefone.value,
+                corretorInformado, corretor, seguradoraInformada, seguradora.value, id]
         );
         res.status(204).send();
     } catch (error) {
         console.error('Erro ao atualizar fluxo:', error.message);
         res.status(500).send('Erro no servidor ao atualizar o fluxo.');
+    }
+});
+
+// Enviar mensagem de WhatsApp para o cliente do card
+router.post('/:id/whatsapp', async (req, res) => {
+    const { id } = req.params;
+    const mensagem = String(req.body.mensagem || '').trim();
+
+    if (!mensagem) {
+        return res.status(400).send('A mensagem não pode estar vazia.');
+    }
+
+    try {
+        const result = await pool.query('SELECT telefone FROM fluxo WHERE id = $1', [id]);
+
+        if (result.rows.length === 0) {
+            return res.status(404).send('Card não encontrado.');
+        }
+
+        const telefone = result.rows[0].telefone;
+
+        if (!telefone) {
+            return res.status(400).send('Este card não tem telefone cadastrado.');
+        }
+
+        const numero = paraNumeroWhatsapp(telefone);
+
+        const resposta = await fetch(
+            `${EVOLUTION_URL}/message/sendText/${encodeURIComponent(EVOLUTION_INSTANCE)}`,
+            {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    apikey: EVOLUTION_KEY,
+                },
+                body: JSON.stringify({
+                    number: numero,
+                    text: mensagem,
+                    delay: 1200,
+                    linkPreview: false,
+                }),
+            }
+        );
+
+        const corpo = await resposta.text();
+
+        if (!resposta.ok) {
+            console.error('Evolution API recusou o envio:', resposta.status, corpo);
+            return res.status(502).send(
+                `A Evolution API recusou o envio (HTTP ${resposta.status}). Verifique se o WhatsApp está conectado no painel.`
+            );
+        }
+
+        res.json({ enviado: true, numero });
+    } catch (error) {
+        console.error('Erro ao enviar mensagem:', error.message);
+        res.status(502).send('Não foi possível falar com a Evolution API. Ela está rodando em ' + EVOLUTION_URL + '?');
     }
 });
 
@@ -97,7 +344,7 @@ router.get('/concluidos', async (req, res) => {
     // Usaremos a coluna 'data_entrega', que precisaremos criar.
     const result = await pool.query(`
       SELECT 
-        id, cliente, carro, placa, 
+        id, cliente, corretor, seguradora, carro, placa, 
         TO_CHAR(data_entrega, 'DD/MM/YYYY') AS data_entrega
       FROM fluxo
       WHERE status = 'concluido'

@@ -1,115 +1,203 @@
 /* src/Concluidos.css */
-.concluidos-table {
+.concluidos-container {
   width: 100%;
-  border-collapse: collapse;
-  margin-top: 20px;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 20px 22px 32px;
+  box-sizing: border-box;
 }
 
-.concluidos-table th, .concluidos-table td {
-  border: 1px solid #ddd;
-  padding: 12px;
-  text-align: left;
+.header-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
-.concluidos-table th {
-  background-color: #a3a3a3;
-  color: black  ;
-  font-weight: bold;
+.header-container h1 {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.action-button {
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-size: 1.2em;
-  padding: 5px;
+.csv-download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  background-color: #4caf50;
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s;
 }
 
-.reactivate-button {
-  color: #007bff; /* Azul */
-}
-.reactivate-button {
-  color: #007bff; /* Azul */
+.csv-download-btn:hover {
+  background-color: #45a049;
 }
 
-/* Adicione ao final do seu arquivo src/Concluidos.css */
+/* ==========================================================
+   Filtros
+   ========================================================== */
+.filters-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
 
-.table-filters {
-  margin-bottom: 15px;
+.global-filter-input,
+.date-filter input {
+  padding: 9px 12px;
+  border: 1px solid #2a2a3a;
+  border-radius: 10px;
+  background-color: #16161f;
+  color: #e7e9f3;
+  font-size: 0.9rem;
+  font-family: inherit;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
 .global-filter-input {
-  padding: 8px;
-  width: 300px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+  width: 320px;
+  max-width: 100%;
 }
 
-.concluidos-table th {
-  cursor: pointer; /* Indica que o cabeçalho é clicável para ordenar */
-  user-select: none; /* Impede que o texto seja selecionado ao clicar */
-}
-  
-.concluidos-table th svg {
-  margin-left: 5px; /* Espaço entre o texto do cabeçalho e o ícone de seta */
-  color: #aaa;
+.global-filter-input::placeholder {
+  color: #6f7590;
 }
 
-.table-filters {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.global-filter-input:focus,
+.date-filter input:focus {
+  outline: none;
+  border-color: #4f8ef7;
+  box-shadow: 0 0 0 3px rgba(79, 142, 247, 0.18);
 }
 
 .date-filter {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .date-filter label {
-  font-weight: bold;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #8b90a8;
 }
-
-.date-filter input {
-  padding: 8px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
-}
-
-/* Adicione ao final do seu arquivo src/Concluidos.css */
 
 .clear-filters-btn {
-  padding: 8px 15px;
-  border: 1px solid #ccc;
-  background-color: #f0f0f0;
-  border-radius: 4px;
+  padding: 9px 14px;
+  border: 1px solid #33334a;
+  border-radius: 10px;
+  background-color: #26263a;
+  color: #e7e9f3;
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-family: inherit;
   cursor: pointer;
-  font-weight: bold;
-  margin: 10px; /* Adiciona um espaço à esquerda do botão */
+  transition: background-color 0.15s;
 }
 
 .clear-filters-btn:hover {
-  background-color: #e0e0e0;
+  background-color: #313148;
 }
 
-.header-container {
-  display: flex;
-  justify-content: space-between;
+/* ==========================================================
+   Tabela
+   ========================================================== */
+.table-wrapper {
+  margin-top: 6px;
+  border: 1px solid #262634;
+  border-radius: 12px;
+  background-color: #14141d;
+  overflow: auto;
+}
+
+.concluidos-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.concluidos-table th,
+.concluidos-table td {
+  padding: 11px 14px;
+  text-align: left;
+  font-size: 0.9rem;
+  border-bottom: 1px solid #262634;
+}
+
+.concluidos-table th {
+  background-color: #1b1b28;
+  color: #b9bed6;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.concluidos-table th.is-sortable {
+  cursor: pointer;
+}
+
+.concluidos-table th.is-sortable:hover {
+  background-color: #222232;
+}
+
+.concluidos-table th svg {
+  margin-left: 6px;
+  color: #7d8299;
+  vertical-align: middle;
+}
+
+.concluidos-table tbody tr:hover {
+  background-color: #191926;
+}
+
+.concluidos-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.action-button {
+  display: inline-flex;
   align-items: center;
-  margin-bottom: 20px; /* Adiciona um espaço abaixo do cabeçalho */
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #7d8299;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
 }
 
-.csv-download-btn {
-  background-color: #28a745; /* Verde */
-  color: white;
-  padding: 10px 20px;
-  text-decoration: none;
-  border-radius: 5px;
-  font-weight: bold;
-  transition: background-color 0.2s;
+.reactivate-button:hover {
+  background-color: rgba(79, 142, 247, 0.16);
+  color: #4f8ef7;
 }
 
-.csv-download-btn:hover {
-  background-color: #218838; /* Verde mais escuro */
+@media (max-width: 640px) {
+  .concluidos-container {
+    padding: 16px 12px 24px;
+  }
+
+  .header-container h1 {
+    font-size: 1.4rem;
+  }
+
+  .global-filter-input {
+    width: 100%;
+  }
 }
