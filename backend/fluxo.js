@@ -104,10 +104,81 @@ function paraNumeroWhatsapp(telefone) {
   return digitos;
 }
 
+// Texto opcional, já sem espaços nas pontas. Retorna null quando vazio.
+function parseTexto(value, limite) {
+  if (value === undefined || value === null) return { ok: true, value: null };
+
+  const texto = String(value).trim();
+  if (texto === '') return { ok: true, value: null };
+  if (texto.length > limite) return { ok: false, value: null };
+
+  return { ok: true, value: texto };
+}
+
+// Ano do veículo (ex.: 2019).
+function parseAno(value) {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return { ok: true, value: null };
+  }
+
+  const numero = Number(String(value).trim());
+  if (!Number.isInteger(numero) || numero < 1900 || numero > 2100) {
+    return { ok: false, value: null };
+  }
+
+  return { ok: true, value: numero };
+}
+
+// Valor em reais. Aceita 2257.2, "2257,20", "2.257,20" e "R$ 2.257,20".
+function parseMoeda(value) {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return { ok: true, value: null };
+  }
+
+  let texto = String(value).trim().replace(/[^\d,.-]/g, '');
+
+  // "abc" ou "R$" sozinhos não podem virar 0.
+  if (!/\d/.test(texto)) {
+    return { ok: false, value: null };
+  }
+
+  if (texto.includes(',')) {
+    texto = texto.replace(/\./g, '').replace(',', '.');
+  }
+
+  const numero = Number(texto);
+
+  if (!Number.isFinite(numero) || numero < 0 || numero > 99999999) {
+    return { ok: false, value: null };
+  }
+
+  return { ok: true, value: Number(numero.toFixed(2)) };
+}
+
+// CPF guardado só com dígitos (11) ou vazio.
+function parseCpf(value) {
+  if (value === undefined || value === null || String(value).trim() === '') {
+    return { ok: true, value: null };
+  }
+
+  const digitos = String(value).replace(/\D/g, '');
+  if (digitos.length !== 11) return { ok: false, value: null };
+
+  return { ok: true, value: digitos };
+}
+
 // Configuração da Evolution API (WhatsApp)
 const EVOLUTION_URL = (process.env.EVOLUTION_API_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '');
 const EVOLUTION_KEY = process.env.EVOLUTION_API_KEY || '';
 const EVOLUTION_INSTANCE = process.env.EVOLUTION_INSTANCE || 'whatsapp';
+
+// Campos usados pelo termo de quitação.
+// Ficam juntos para as consultas devolverem sempre o mesmo formato.
+const CAMPOS_TERMO = `
+  f.segurado, f.marca, f.sinistro, f.chassi, f.cor, f.ano, f.franquia,
+  TO_CHAR(f.data_ocorrencia, 'YYYY-MM-DD') AS data_ocorrencia,
+  f.cpf, f.terceiro
+`;
 
 // Listar todos os fluxos
 router.get('/', async (req, res) => {
@@ -116,7 +187,8 @@ router.get('/', async (req, res) => {
       SELECT 
         f.id, f.cliente, f.corretor, f.seguradora, f.carro, f.placa, f.status, f.telefone,
         TO_CHAR(f.previsao, 'YYYY-MM-DD') AS previsao,
-        c.telefone AS corretor_telefone
+        c.telefone AS corretor_telefone,
+        ${CAMPOS_TERMO}
       FROM fluxo f
       LEFT JOIN corretores c ON lower(c.nome) = lower(trim(f.corretor))
       WHERE f.status NOT IN ('entregue', 'concluido')  
@@ -278,6 +350,98 @@ router.put('/:id', async (req, res) => {
     }
 });
 
+// Salva os dados usados no termo de quitação (modal "Dados do termo").
+// Fica separado do PUT principal para não interferir no arrastar/editar do card.
+router.put('/:id/termo', async (req, res) => {
+    const { id } = req.params;
+
+    const segurado = parseTexto(req.body.segurado, 120);
+    const marca = parseTexto(req.body.marca, 40);
+    const sinistro = parseTexto(req.body.sinistro, 50);
+    const chassi = parseTexto(req.body.chassi, 30);
+    const cor = parseTexto(req.body.cor, 40);
+    const ano = parseAno(req.body.ano);
+    const franquia = parseMoeda(req.body.franquia);
+    const cpf = parseCpf(req.body.cpf);
+    const terceiro = parseTexto(req.body.terceiro, 120);
+
+    const dataInformada = req.body.data_ocorrencia !== undefined
+        && req.body.data_ocorrencia !== null
+        && String(req.body.data_ocorrencia).trim() !== '';
+    const dataOcorrencia = dataInformada ? normalizeDate(req.body.data_ocorrencia) : null;
+
+    if (!segurado.ok) {
+        return res.status(400).send('Nome do segurado muito longo (máximo 120 caracteres).');
+    }
+    if (!marca.ok) {
+        return res.status(400).send('Marca muito longa (máximo 40 caracteres).');
+    }
+    if (!sinistro.ok) {
+        return res.status(400).send('Número do sinistro muito longo (máximo 50 caracteres).');
+    }
+    if (!chassi.ok) {
+        return res.status(400).send('Chassi muito longo (máximo 30 caracteres).');
+    }
+    if (!cor.ok) {
+        return res.status(400).send('Cor muito longa (máximo 40 caracteres).');
+    }
+    if (!ano.ok) {
+        return res.status(400).send('Ano inválido. Informe um ano entre 1900 e 2100.');
+    }
+    if (!franquia.ok) {
+        return res.status(400).send('Franquia inválida. Exemplo: 2.257,20');
+    }
+    if (dataInformada && !dataOcorrencia) {
+        return res.status(400).send('Data da ocorrência inválida.');
+    }
+    if (!cpf.ok) {
+        return res.status(400).send('CPF inválido. Informe os 11 dígitos.');
+    }
+    if (!terceiro.ok) {
+        return res.status(400).send('Nome do terceiro muito longo (máximo 120 caracteres).');
+    }
+
+    try {
+        const result = await pool.query(
+            `UPDATE fluxo
+                SET segurado = $1,
+                    marca = $2,
+                    sinistro = $3,
+                    chassi = $4,
+                    cor = $5,
+                    ano = $6,
+                    franquia = $7,
+                    data_ocorrencia = $8,
+                    cpf = $9,
+                    terceiro = $10
+              WHERE id = $11
+              RETURNING id`,
+            [
+                segurado.value,
+                marca.value ? marca.value.toUpperCase() : null,
+                sinistro.value,
+                chassi.value ? chassi.value.toUpperCase() : null,
+                cor.value ? cor.value.toUpperCase() : null,
+                ano.value,
+                franquia.value,
+                dataOcorrencia,
+                cpf.value,
+                terceiro.value,
+                id
+            ]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).send('Card não encontrado.');
+        }
+
+        res.status(204).send();
+    } catch (error) {
+        console.error('Erro ao salvar dados do termo:', error.message);
+        res.status(500).send('Erro no servidor ao salvar os dados do termo.');
+    }
+});
+
 // Traduz o retorno da Evolution API em uma mensagem clara para o usuário.
 function descreverErroEvolution(status, corpo) {
     try {
@@ -435,7 +599,8 @@ router.get('/concluidos', async (req, res) => {
       SELECT 
         f.id, f.cliente, f.corretor, f.seguradora, f.carro, f.placa, 
         TO_CHAR(f.data_entrega, 'DD/MM/YYYY') AS data_entrega,
-        c.telefone AS corretor_telefone
+        c.telefone AS corretor_telefone,
+        ${CAMPOS_TERMO}
       FROM fluxo f
       LEFT JOIN corretores c ON lower(c.nome) = lower(trim(f.corretor))
       WHERE f.status = 'concluido'
@@ -445,6 +610,40 @@ router.get('/concluidos', async (req, res) => {
   } catch (error) {
     console.error(error.message);
     res.status(500).send('Erro ao buscar fluxos concluídos');
+  }
+});
+
+// Buscar um card específico (usado pela tela de impressão do termo).
+// Fica depois de /concluidos para não capturar essa rota.
+router.get('/:id', async (req, res) => {
+  const { id } = req.params;
+
+  if (!/^\d+$/.test(id)) {
+    return res.status(400).send('Card inválido.');
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT
+         f.id, f.cliente, f.corretor, f.seguradora, f.carro, f.placa, f.status, f.telefone,
+         TO_CHAR(f.previsao, 'YYYY-MM-DD') AS previsao,
+         TO_CHAR(f.data_entrega, 'YYYY-MM-DD') AS data_entrega,
+         c.telefone AS corretor_telefone,
+         ${CAMPOS_TERMO}
+       FROM fluxo f
+       LEFT JOIN corretores c ON lower(c.nome) = lower(trim(f.corretor))
+       WHERE f.id = $1`,
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).send('Card não encontrado.');
+    }
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Erro ao buscar card:', error.message);
+    res.status(500).send('Erro ao buscar o card.');
   }
 });
 

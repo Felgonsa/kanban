@@ -4,7 +4,7 @@ import { FaArrowDown, FaArrowUp, FaEdit, FaTrashAlt } from 'react-icons/fa';
 import ListItem from "./ListItem";
 
 function Kanban({ columns, corretores = [], onDragEnd, onItemDeleted, onItemEdited, onEditColumn,
-  onDeleteColumn, onItemConcluded, onReorderColumn }) {
+  onDeleteColumn, onItemConcluded, onReorderColumn, onGerarTermo }) {
   return (
     <DragDropContext onDragEnd={onDragEnd}>
       <div className="kanbanBoard">
@@ -58,6 +58,7 @@ function Kanban({ columns, corretores = [], onDragEnd, onItemDeleted, onItemEdit
                           onItemDeleted={onItemDeleted}
                           onItemEdited={onItemEdited}
                           onItemConcluded={onItemConcluded}
+                          onGerarTermo={onGerarTermo}
                           columns={columns}
                           corretores={corretores}
                         />

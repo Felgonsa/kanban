@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Swal from 'sweetalert2';
 // 1. Importe os novos ícones para ordenação
 import { CSVLink } from "react-csv";
-import { FaSort, FaSortDown, FaSortUp, FaUndo } from 'react-icons/fa';
+import { FaFileSignature, FaSort, FaSortDown, FaSortUp, FaUndo } from 'react-icons/fa';
+import { useNavigate } from 'react-router-dom';
 import './Concluidos.css';
 
 // 2. Importe tudo que precisamos da TanStack Table
@@ -26,6 +27,8 @@ const parseDate = (dateString) => {
 };
 
 function Concluidos() {
+    const navigate = useNavigate();
+
     // Seus estados existentes
     const [carros, setCarros] = useState([]);
     const [colunas, setColunas] = useState({});
@@ -139,6 +142,19 @@ function Concluidos() {
                 return dateA > dateB ? 1 : -1;
             },
         }, {
+            id: 'termo',
+            header: 'Termo',
+            enableSorting: false,
+            cell: ({ row }) => (
+                <button
+                    className="action-button termo-button"
+                    title="Termo de quitação"
+                    onClick={() => navigate(`/termo/${row.original.id}`)}
+                >
+                    <FaFileSignature />
+                </button>
+            ),
+        }, {
             id: 'actions',
             header: 'Ações',
             enableSorting: false,
@@ -152,7 +168,7 @@ function Concluidos() {
                 </button>
             ),
         },
-    ], [colunas, handleReativar]); // A dependência 'colunas' é importante para a função handleReativar
+    ], [colunas, handleReativar, navigate]); // A dependência 'colunas' é importante para a função handleReativar
 
     const filteredCarros = useMemo(() => {
         let filteredData = [...carros];

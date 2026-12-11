@@ -188,6 +188,11 @@
   color: #4f8ef7;
 }
 
+.termo-button:hover {
+  background-color: rgba(63, 185, 80, 0.16);
+  color: #3fb950;
+}
+
 @media (max-width: 640px) {
   .concluidos-container {
     padding: 16px 12px 24px;

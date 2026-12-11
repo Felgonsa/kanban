@@ -464,6 +464,10 @@ body {
   color: #3fb950;
 }
 
+.button-termo {
+  color: #4f8ef7;
+}
+
 .listItem.hoje .button,
 .listItem.atrasado .button {
   color: inherit;

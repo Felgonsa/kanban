@@ -53,6 +53,58 @@ CREATE TABLE corretores (
 CREATE UNIQUE INDEX corretores_nome_lower_idx ON corretores (lower(nome));
 ```
 
+## Termo de quitação
+
+Cada card tem um botão de **documento** (ao lado do check de entrega) que abre o
+modal **Dados do termo** e, depois de salvar, leva para a tela de impressão. Cards
+já concluídos têm o mesmo botão na coluna **Termo** da aba **Veículos Concluídos**.
+
+- **Yelum** usa o modelo Yelum (Yelum / Indiana / Aliro).
+- **Porto** não usa modelo: o app avisa que o termo é gerado no site deles.
+- **Demais seguradoras** (Allianz, HDI, Azul, Itaú, Particular) usam o modelo Allianz.
+- A impressão é feita pelo **próprio navegador** (`Imprimir / Salvar em PDF`), em
+  A4. A assinatura continua sendo à mão no papel.
+- Antes de imprimir, a tela avisa quais campos ainda estão vazios.
+
+Os dados extras ficam salvos no próprio card (colunas em `fluxo`):
+
+| Campo | Coluna |
+|---|---|
+| Segurado (padrão: cliente) | `segurado` |
+| Marca | `marca` |
+| Nº do sinistro | `sinistro` |
+| Chassi | `chassi` |
+| Cor | `cor` |
+| Ano | `ano` |
+| Franquia | `franquia` (numérico) |
+| Data da ocorrência | `data_ocorrencia` |
+| CPF | `cpf` (só dígitos) |
+| Terceiro | `terceiro` |
+
+Endpoints usados pela tela:
+
+- `GET /api/fluxos/:id` — card completo, inclusive os dados do termo.
+- `PUT /api/fluxos/:id/termo` — salva os dados do termo sem mexer no restante do card.
+
+Colunas criadas na tabela `fluxo`:
+
+```sql
+ALTER TABLE fluxo
+  ADD COLUMN IF NOT EXISTS segurado VARCHAR(120),
+  ADD COLUMN IF NOT EXISTS marca VARCHAR(40),
+  ADD COLUMN IF NOT EXISTS sinistro VARCHAR(50),
+  ADD COLUMN IF NOT EXISTS chassi VARCHAR(30),
+  ADD COLUMN IF NOT EXISTS cor VARCHAR(40),
+  ADD COLUMN IF NOT EXISTS ano SMALLINT,
+  ADD COLUMN IF NOT EXISTS franquia NUMERIC(10,2),
+  ADD COLUMN IF NOT EXISTS data_ocorrencia DATE,
+  ADD COLUMN IF NOT EXISTS cpf VARCHAR(14),
+  ADD COLUMN IF NOT EXISTS terceiro VARCHAR(120);
+```
+
+As logos/modelos ficam em `frontend/public/termos/` e o layout em
+`frontend/src/Termo.js` + `frontend/src/Termo.css`.
+
 ## Telefone do cliente e aviso por WhatsApp
 
 - Cada card pode ter um **telefone opcional** (cadastro e edição), digitado com a

@@ -1,4 +1,4 @@
-import { FaCalendarAlt, FaCheck, FaEdit, FaTrashAlt, FaWhatsapp } from 'react-icons/fa'; // Ícones dos botões do card
+import { FaCalendarAlt, FaCheck, FaEdit, FaFileSignature, FaTrashAlt, FaWhatsapp } from 'react-icons/fa'; // Ícones dos botões do card
 import Swal from 'sweetalert2';
 import { apenasDigitos, formatarTelefone, ligarMascaraTelefone, telefoneValido } from '../utils/telefone';
 import { formatarPlaca, ligarMascaraPlaca, placaValida } from '../utils/placa';
@@ -178,7 +178,7 @@ function handleEditClick(item, onItemEdited, columns, corretores = []) {
 
 
 
-function ListItem({ item, onItemConcluded, onItemDeleted, onItemEdited, columns, corretores = [] }) {
+function ListItem({ item, onItemConcluded, onItemDeleted, onItemEdited, columns, corretores = [], onGerarTermo }) {
   const corData = getCorDaData(item.previsao);
 
   const handleConcluirClick = () => {
@@ -217,6 +217,9 @@ function ListItem({ item, onItemConcluded, onItemDeleted, onItemEdited, columns,
         <div className="buttons">
           <button type="button" className="button button-conclude" onClick={handleConcluirClick} title="Entregar veículo">
             <FaCheck />
+          </button>
+          <button type="button" className="button button-termo" onClick={() => onGerarTermo && onGerarTermo(item)} title="Termo de quitação">
+            <FaFileSignature />
           </button>
           <button type="button" className="button" onClick={() => handleEditClick(item, onItemEdited, columns, corretores)} title="Editar card">
             <FaEdit />

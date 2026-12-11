@@ -1,8 +1,10 @@
 // ==== Todo.js ====
 import { useCallback, useEffect, useState } from "react";
 import { FaPlus } from "react-icons/fa";
+import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import "./Todo.css";
+import { abrirDadosTermo } from "./components/dadosTermo";
 import Kanban from "./components/Kanban";
 import SearchBar from "./components/SearchBar";
 import TodoForm from "./components/TodoForm";
@@ -282,6 +284,7 @@ async function oferecerEnvioWhatsapp(item, mensagemSugerida, opcoes = {}) {
 }
 
 function Todo() {
+    const navigate = useNavigate();
     const [columns, setColumns] = useState({});
     const [corretores, setCorretores] = useState([]);
     const [busca, setBusca] = useState('');
@@ -486,6 +489,30 @@ function Todo() {
             console.error("Erro ao editar item:", error);
             Swal.fire("Erro", error.message || "Não foi possível editar o item.", "error");
         }
+    }
+
+    // Abre o modal dos dados do termo e, depois de salvar, vai para a tela de impressão.
+    async function gerarTermo(item) {
+        if (!item.seguradora) {
+            Swal.fire(
+                'Seguradora',
+                'Defina a seguradora no card para gerar o termo de quitação.',
+                'info'
+            );
+            return;
+        }
+
+        if (item.seguradora === 'Porto') {
+            Swal.fire(
+                'Termo da Porto',
+                'O termo da Porto é gerado direto no site deles.',
+                'info'
+            );
+            return;
+        }
+
+        const salvou = await abrirDadosTermo(item);
+        if (salvou) navigate(`/termo/${item.id}`);
     }
 
     async function onItemDeleted(item) {
@@ -720,6 +747,7 @@ function Todo() {
                 onDeleteColumn={handleDeleteColumn}
                 onItemConcluded={handleConcludeItem}
                 onReorderColumn={handleReorderColumn}
+                onGerarTermo={gerarTermo}
             />
         </div>
     );
