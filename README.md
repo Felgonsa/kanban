@@ -24,7 +24,34 @@ Campos do **Novo card** (e da edição):
 
 Na **edição** valem as mesmas regras de placa. As colunas `fluxo.corretor` e
 `fluxo.seguradora` são novas; a seguradora dos cards antigos foi preenchida a partir
-do início do nome do cliente (quando batia com uma das cinco opções).
+do início do nome do cliente (quando batia com uma das sete opções).
+
+## Corretores
+
+A aba **Corretores** (menu superior) permite cadastrar cada corretor com **nome** e
+**WhatsApp**:
+
+- O nome é único (comparação sem diferenciar maiúsculas/minúsculas).
+- No cadastro/edição do card, o campo Corretor é uma **lista suspensa** com os
+  nomes cadastrados, igual à seguradora, incluindo a opção **Sem corretor**.
+- Cards antigos com um corretor que ainda não foi cadastrado mantêm o valor atual
+  na lista, marcado como **“(não cadastrado)”**.
+- O card guarda apenas o nome em `fluxo.corretor`; o telefone é obtido pelo nome
+  na tabela `corretores`.
+- Ao **renomear** um corretor, os cards com o nome antigo são atualizados.
+- Ao **excluir**, os cards mantêm o nome, mas deixam de ter telefone para aviso.
+
+Tabela criada no banco:
+
+```sql
+CREATE TABLE corretores (
+  id SERIAL PRIMARY KEY,
+  nome VARCHAR(100) NOT NULL,
+  telefone VARCHAR(20) NOT NULL,
+  criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX corretores_nome_lower_idx ON corretores (lower(nome));
+```
 
 ## Telefone do cliente e aviso por WhatsApp
 
@@ -39,7 +66,13 @@ do início do nome do cliente (quando batia com uma das cinco opções).
   - **Não enviar** → o card permanece na nova coluna e nada é enviado.
 - Ao **concluir o veículo** (botão de check), depois de informar a data de entrega,
   o mesmo popup aparece com o aviso de que o carro está pronto para retirar.
-- Se o card não tiver telefone, ele apenas é criado/movido/concluído (um aviso discreto é exibido).
+- Se o card tiver um **corretor cadastrado com telefone**, o popup mostra a opção
+  **Enviar também para o corretor**. Ao marcar, aparece logo abaixo a mensagem que
+  será enviada ao corretor, também editável antes do envio.
+- Se o cliente não tiver telefone mas o corretor tiver, o popup abre já com o
+  corretor selecionado (a mensagem do cliente fica indisponível).
+- Se não houver telefone nem do cliente nem do corretor, o card apenas é
+  criado/movido/concluído (um aviso discreto é exibido).
 
 ### Mensagens padrão
 
@@ -67,8 +100,12 @@ EVOLUTION_INSTANCE=oficina
 
 O envio passa pelo backend, que chama a Evolution API:
 
-- `POST /api/fluxos/:id/whatsapp` com `{ "mensagem": "..." }`
-- O backend busca o telefone no banco e envia para `55 + DDD + número`.
+- `POST /api/fluxos/:id/whatsapp` com
+  `{ "mensagem": "...", "enviarCorretor": true, "mensagemCorretor": "..." }`
+  (`enviarCorretor` e `mensagemCorretor` são opcionais).
+- O backend busca os telefones no banco e envia para `55 + DDD + número`.
+- A resposta informa o resultado de cada destinatário em `cliente` e `corretor`
+  (`enviado`, `numero` e, em caso de falha, `erro`).
 
 Se a Evolution API estiver fora do ar ou o WhatsApp desconectado, o card continua
 movido e o app mostra o motivo da falha no envio.

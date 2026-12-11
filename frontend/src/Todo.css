@@ -520,6 +520,70 @@ body {
   color: #555;
 }
 
+.whatsapp-para.whatsapp-aviso {
+  color: #9a5b00;
+}
+
+.whatsapp-label {
+  display: block;
+  margin: 8px 0 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #555;
+  text-align: left;
+}
+
+.whatsapp-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 10px 0 2px;
+  padding: 9px 11px;
+  border: 1px solid #d7dbe7;
+  border-radius: 9px;
+  background-color: #f4f6fb;
+  color: #333;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.whatsapp-toggle input {
+  width: 17px;
+  height: 17px;
+  margin: 1px 0 0;
+  accent-color: #4caf50;
+  flex: 0 0 auto;
+}
+
+.whatsapp-numero {
+  color: #6b7280;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.whatsapp-corretor {
+  margin-top: 6px;
+  text-align: left;
+}
+
+.whatsapp-corretor[hidden] {
+  display: none;
+}
+
+.whatsapp-corretor .swal2-textarea {
+  width: 100%;
+  margin: 0;
+}
+
+/* Mesmo tamanho inicial para a mensagem do cliente e do corretor */
+.whatsapp-textarea {
+  width: 100%;
+  min-height: 110px;
+  resize: vertical;
+}
+
 .swal2-textarea {
   font-family: inherit;
   font-size: 0.9rem;

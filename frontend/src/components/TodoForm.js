@@ -5,7 +5,16 @@ import { apenasDigitos, ligarMascaraTelefone, telefoneValido } from "../utils/te
 import { formatarPlaca, ligarMascaraPlaca, placaValida } from "../utils/placa";
 import { SEGURADORAS } from "../utils/seguradora";
 
-function TodoForm({ onAddItem, columns }) {
+// Escapa texto para uso dentro de um atributo HTML (value="...").
+function escaparAtributo(valor) {
+  return String(valor ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function TodoForm({ onAddItem, columns, corretores = [] }) {
 
 
   const generateColumnOptions = () => {
@@ -19,13 +28,20 @@ function TodoForm({ onAddItem, columns }) {
     .map(s => `<option value="${s}">${s}</option>`)
     .join('');
 
+  const opcoesCorretor = (corretores || [])
+    .map(c => `<option value="${escaparAtributo(c.nome)}">${escaparAtributo(c.nome)}</option>`)
+    .join('');
+
   const handleAddClick = () => {
     Swal.fire({
       title: "Novo card",
       html: `
         <div class="swal-form-grid">
           <input id="cliente" class="swal2-input" placeholder="Cliente" autocomplete="off">
-          <input id="corretor" class="swal2-input" placeholder="Corretor (opcional)" autocomplete="off">
+          <select id="corretor" class="swal2-input" title="Corretor">
+            <option value="">Sem corretor</option>
+            ${opcoesCorretor}
+          </select>
           <input id="placa" class="swal2-input" placeholder="Placa (ABC-1234)" autocomplete="off" spellcheck="false">
           <select id="seguradora" class="swal2-input">
             <option value="" disabled selected hidden>Seguradora</option>

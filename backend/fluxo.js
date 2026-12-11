@@ -114,11 +114,13 @@ router.get('/', async (req, res) => {
   try {
    const result = await pool.query(`
       SELECT 
-        id, cliente, corretor, seguradora, carro, placa, status, telefone,
-        TO_CHAR(previsao, 'YYYY-MM-DD') AS previsao
-      FROM fluxo
-      WHERE status NOT IN ('entregue', 'concluido')  
-      ORDER BY id ASC
+        f.id, f.cliente, f.corretor, f.seguradora, f.carro, f.placa, f.status, f.telefone,
+        TO_CHAR(f.previsao, 'YYYY-MM-DD') AS previsao,
+        c.telefone AS corretor_telefone
+      FROM fluxo f
+      LEFT JOIN corretores c ON lower(c.nome) = lower(trim(f.corretor))
+      WHERE f.status NOT IN ('entregue', 'concluido')  
+      ORDER BY f.id ASC
     `);
     res.json(result.rows);
   } catch (error) {
@@ -160,8 +162,14 @@ router.post('/', async (req, res) => {
     }
 
     const result = await pool.query(
-      `INSERT INTO fluxo (cliente, corretor, seguradora, carro, placa, status, previsao, telefone)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      `WITH novo AS (
+         INSERT INTO fluxo (cliente, corretor, seguradora, carro, placa, status, previsao, telefone)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING *
+       )
+       SELECT n.*, c.telefone AS corretor_telefone
+         FROM novo n
+         LEFT JOIN corretores c ON lower(c.nome) = lower(trim(n.corretor))`,
       [String(cliente).trim(), corretor, seguradora.value, String(carro).trim(),
         placa.value, status, previsaoISO, telefone.value]
     );
@@ -270,30 +278,27 @@ router.put('/:id', async (req, res) => {
     }
 });
 
-// Enviar mensagem de WhatsApp para o cliente do card
-router.post('/:id/whatsapp', async (req, res) => {
-    const { id } = req.params;
-    const mensagem = String(req.body.mensagem || '').trim();
+// Traduz o retorno da Evolution API em uma mensagem clara para o usuário.
+function descreverErroEvolution(status, corpo) {
+    try {
+        const json = JSON.parse(corpo);
+        const detalhe = json?.response?.message?.[0] || json?.message?.[0];
 
-    if (!mensagem) {
-        return res.status(400).send('A mensagem não pode estar vazia.');
+        if (detalhe && detalhe.exists === false) {
+            return `O número ${detalhe.number || ''} não existe no WhatsApp. Confira o telefone cadastrado.`;
+        }
+    } catch (_) {
+        // corpo não é JSON: usa a mensagem genérica abaixo
     }
 
+    return `A Evolution API recusou o envio (HTTP ${status}). Verifique se o WhatsApp está conectado no painel.`;
+}
+
+// Envia um texto por WhatsApp e devolve { ok, numero, erro? }.
+async function enviarWhatsapp(telefone, mensagem) {
+    const numero = paraNumeroWhatsapp(telefone);
+
     try {
-        const result = await pool.query('SELECT telefone FROM fluxo WHERE id = $1', [id]);
-
-        if (result.rows.length === 0) {
-            return res.status(404).send('Card não encontrado.');
-        }
-
-        const telefone = result.rows[0].telefone;
-
-        if (!telefone) {
-            return res.status(400).send('Este card não tem telefone cadastrado.');
-        }
-
-        const numero = paraNumeroWhatsapp(telefone);
-
         const resposta = await fetch(
             `${EVOLUTION_URL}/message/sendText/${encodeURIComponent(EVOLUTION_INSTANCE)}`,
             {
@@ -315,12 +320,96 @@ router.post('/:id/whatsapp', async (req, res) => {
 
         if (!resposta.ok) {
             console.error('Evolution API recusou o envio:', resposta.status, corpo);
-            return res.status(502).send(
-                `A Evolution API recusou o envio (HTTP ${resposta.status}). Verifique se o WhatsApp está conectado no painel.`
+            return { ok: false, numero, erro: descreverErroEvolution(resposta.status, corpo) };
+        }
+
+        return { ok: true, numero };
+    } catch (error) {
+        console.error('Erro ao falar com a Evolution API:', error.message);
+        return {
+            ok: false,
+            numero,
+            erro: `Não foi possível falar com a Evolution API (${EVOLUTION_URL}).`,
+        };
+    }
+}
+
+// Enviar mensagem de WhatsApp para o cliente e/ou para o corretor do card.
+// Corpo aceito: { mensagem, mensagemCorretor, enviarCorretor }.
+router.post('/:id/whatsapp', async (req, res) => {
+    const { id } = req.params;
+    const mensagem = String(req.body.mensagem || '').trim();
+    const mensagemCorretor = String(req.body.mensagemCorretor || '').trim();
+    const enviarCorretor = req.body.enviarCorretor === true || req.body.enviarCorretor === 'true';
+
+    try {
+        const result = await pool.query(
+            `SELECT f.telefone, f.corretor, c.telefone AS corretor_telefone
+               FROM fluxo f
+               LEFT JOIN corretores c ON lower(c.nome) = lower(trim(f.corretor))
+              WHERE f.id = $1`,
+            [id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).send('Card não encontrado.');
+        }
+
+        const { telefone, corretor, corretor_telefone } = result.rows[0];
+
+        if (!telefone && !enviarCorretor) {
+            return res.status(400).send('Este card não tem telefone cadastrado.');
+        }
+
+        if (telefone && !mensagem) {
+            return res.status(400).send('A mensagem não pode estar vazia.');
+        }
+
+        if (enviarCorretor && !corretor) {
+            return res.status(400).send('Este card não tem corretor definido.');
+        }
+
+        if (enviarCorretor && !corretor_telefone) {
+            return res.status(400).send(
+                `O corretor "${corretor}" não está cadastrado com telefone na aba Corretores.`
             );
         }
 
-        res.json({ enviado: true, numero });
+        if (enviarCorretor && !mensagemCorretor) {
+            return res.status(400).send('A mensagem para o corretor não pode estar vazia.');
+        }
+
+        const retorno = { cliente: null, corretor: null };
+
+        if (telefone && mensagem) {
+            const envio = await enviarWhatsapp(telefone, mensagem);
+            retorno.cliente = {
+                solicitado: true,
+                enviado: envio.ok,
+                numero: envio.numero,
+                ...(envio.erro ? { erro: envio.erro } : {}),
+            };
+        }
+
+        if (enviarCorretor) {
+            const envio = await enviarWhatsapp(corretor_telefone, mensagemCorretor);
+            retorno.corretor = {
+                solicitado: true,
+                enviado: envio.ok,
+                numero: envio.numero,
+                ...(envio.erro ? { erro: envio.erro } : {}),
+            };
+        }
+
+        const solicitados = [retorno.cliente, retorno.corretor].filter(Boolean);
+        const algumEnviado = solicitados.some(item => item.enviado);
+
+        if (!algumEnviado) {
+            const erros = solicitados.map(item => item.erro).filter(Boolean).join(' ');
+            return res.status(502).send(erros || 'Não foi possível enviar a mensagem.');
+        }
+
+        res.json(retorno);
     } catch (error) {
         console.error('Erro ao enviar mensagem:', error.message);
         res.status(502).send('Não foi possível falar com a Evolution API. Ela está rodando em ' + EVOLUTION_URL + '?');
@@ -344,11 +433,13 @@ router.get('/concluidos', async (req, res) => {
     // Usaremos a coluna 'data_entrega', que precisaremos criar.
     const result = await pool.query(`
       SELECT 
-        id, cliente, corretor, seguradora, carro, placa, 
-        TO_CHAR(data_entrega, 'DD/MM/YYYY') AS data_entrega
-      FROM fluxo
-      WHERE status = 'concluido'
-      ORDER BY data_entrega DESC
+        f.id, f.cliente, f.corretor, f.seguradora, f.carro, f.placa, 
+        TO_CHAR(f.data_entrega, 'DD/MM/YYYY') AS data_entrega,
+        c.telefone AS corretor_telefone
+      FROM fluxo f
+      LEFT JOIN corretores c ON lower(c.nome) = lower(trim(f.corretor))
+      WHERE f.status = 'concluido'
+      ORDER BY f.data_entrega DESC
     `);
     res.json(result.rows);
   } catch (error) {

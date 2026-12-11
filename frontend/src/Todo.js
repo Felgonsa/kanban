@@ -18,6 +18,28 @@ function formatarDataCurta(iso) {
     return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
 }
 
+// Escapa texto que será inserido dentro do HTML do popup.
+function escaparHtml(valor) {
+    return String(valor ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function toastSucesso(title) {
+    return {
+        toast: true,
+        position: 'bottom-end',
+        icon: 'success',
+        title,
+        showConfirmButton: false,
+        timer: 3000,
+        timerProgressBar: true
+    };
+}
+
 // Texto de cada etapa do quadro (chave = id da coluna).
 // Cada função recebe os dados do card e devolve a frase completa, sem a saudação.
 // É apenas uma sugestão: o cliente da mensagem pode editar antes de enviar.
@@ -58,11 +80,38 @@ function montarMensagem(item, etapa, nomeColuna) {
     return `Olá, ${primeiroNome}! ${corpo}`;
 }
 
-async function enviarMensagemWhatsapp(item, mensagem) {
+// Monta a sugestão de mensagem para o corretor (editável no popup).
+function montarMensagemCorretor(item, etapa, nomeColuna) {
+    const primeiroNome = String(item.corretor || '').trim().split(/\s+/)[0] || 'corretor';
+    const cliente = String(item.cliente || '').trim() || 'cliente';
+    const veiculo = String(item.carro || '').trim();
+    const placa = String(item.placa || '').trim();
+
+    const identificacao = veiculo && placa ? `${veiculo}, placa ${placa}` : (veiculo || placa);
+    const referencia = identificacao ? `O veículo ${identificacao}` : 'O veículo';
+    const possessivo = identificacao ? `do veículo ${identificacao}` : 'do veículo';
+    const data = formatarDataCurta(item.previsao);
+
+    const corpos = {
+        aguardando: `${referencia} do cliente ${cliente} está aguardando as peças necessárias para o reparo.`,
+        'aguardando_peça_-_rodando': `${referencia} do cliente ${cliente} está aguardando a chegada das peças para o reparo.`,
+        liberado: `As peças ${possessivo} do cliente ${cliente} chegaram. Em breve o serviço será agendado.`,
+        agendado: data
+            ? `${referencia} do cliente ${cliente} está agendado para o dia ${data}.`
+            : `${referencia} do cliente ${cliente} está com o serviço agendado.`,
+        finalizado: `${referencia} do cliente ${cliente} está em reparo na oficina.`,
+        concluido: `${referencia} do cliente ${cliente} está pronto para retirada.`
+    };
+
+    const corpo = corpos[etapa] || `${referencia} do cliente ${cliente} está na etapa "${nomeColuna}".`;
+    return `Olá, ${primeiroNome}! ${corpo}`;
+}
+
+async function enviarMensagemWhatsapp(item, dados) {
     const response = await fetch(`${API_BASE_URL}/fluxos/${item.id}/whatsapp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mensagem })
+        body: JSON.stringify(dados)
     });
 
     if (!response.ok) {
@@ -73,38 +122,77 @@ async function enviarMensagemWhatsapp(item, mensagem) {
     return response.json();
 }
 
-// Pergunta se o cliente deve ser avisado. A ação (mover/concluir) já foi feita
-// antes desta chamada: "Enviar" manda a mensagem, "Não enviar" só fecha o aviso.
+// Pergunta se o cliente e/ou o corretor devem ser avisados. A ação (mover/concluir)
+// já foi feita antes desta chamada: "Enviar" manda as mensagens, "Não enviar" só fecha.
 async function oferecerEnvioWhatsapp(item, mensagemSugerida, opcoes = {}) {
     const {
         titulo = 'Avisar o cliente?',
-        avisoSemTelefone = 'Card movido. Cliente sem telefone cadastrado.'
+        avisoSemTelefone = 'Card movido. Cliente sem telefone cadastrado.',
+        mensagemCorretorSugerida = ''
     } = opcoes;
 
-    if (!item.telefone) {
-        if (avisoSemTelefone) {
+    const telefoneCliente = String(item.telefone || '').trim();
+    const nomeCorretor = String(item.corretor || '').trim();
+    const telefoneCorretor = String(item.corretor_telefone || '').trim();
+
+    const temCliente = Boolean(telefoneCliente);
+    const temCorretor = Boolean(nomeCorretor && telefoneCorretor);
+
+    if (!temCliente && !temCorretor) {
+        const aviso = nomeCorretor
+            ? `Corretor "${nomeCorretor}" sem telefone cadastrado.`
+            : avisoSemTelefone;
+
+        if (aviso) {
             Swal.fire({
                 toast: true,
                 position: 'bottom-end',
                 icon: 'info',
-                title: avisoSemTelefone,
+                title: aviso,
                 showConfirmButton: false,
-                timer: 3000,
+                timer: 3500,
                 timerProgressBar: true
             });
         }
         return;
     }
 
+    const partes = [];
+
+    if (temCliente) {
+        partes.push(`<p class="whatsapp-para">Enviar para o cliente <strong>${formatarTelefone(telefoneCliente)}</strong></p>`);
+        partes.push('<label class="whatsapp-label" for="msg-cliente">Mensagem para o cliente</label>');
+        partes.push(`<textarea id="msg-cliente" class="swal2-textarea whatsapp-textarea" rows="5">${escaparHtml(mensagemSugerida)}</textarea>`);
+    } else {
+        partes.push('<p class="whatsapp-para whatsapp-aviso">Cliente sem telefone cadastrado — não será avisado.</p>');
+    }
+
+    if (temCorretor) {
+        const marcado = temCliente ? '' : ' checked';
+        const escondido = temCliente ? ' hidden' : '';
+
+        partes.push(`
+            <label class="whatsapp-toggle">
+                <input type="checkbox" id="enviar-corretor"${marcado}>
+                <span>Enviar${temCliente ? ' também' : ''} para o corretor <strong>${escaparHtml(nomeCorretor)}</strong>
+                    <span class="whatsapp-numero">${formatarTelefone(telefoneCorretor)}</span>
+                </span>
+            </label>
+        `);
+        partes.push(`
+            <div id="bloco-corretor" class="whatsapp-corretor"${escondido}>
+                <label class="whatsapp-label" for="msg-corretor">Mensagem para o corretor</label>
+                <textarea id="msg-corretor" class="swal2-textarea whatsapp-textarea" rows="5">${escaparHtml(mensagemCorretorSugerida)}</textarea>
+            </div>
+        `);
+    } else if (nomeCorretor) {
+        partes.push(`<p class="whatsapp-para whatsapp-aviso">Corretor "${escaparHtml(nomeCorretor)}" sem telefone cadastrado na aba Corretores.</p>`);
+    }
+
     const resultado = await Swal.fire({
         title: titulo,
-        html: `<p class="whatsapp-para">Enviar para <strong>${formatarTelefone(item.telefone)}</strong></p>`,
-        input: 'textarea',
-        inputValue: mensagemSugerida,
-        inputAttributes: {
-            'aria-label': 'Mensagem que será enviada ao cliente',
-            rows: 5
-        },
+        html: partes.join(''),
+        width: 580,
         showDenyButton: true,
         showCancelButton: false,
         confirmButtonText: 'Enviar',
@@ -112,12 +200,52 @@ async function oferecerEnvioWhatsapp(item, mensagemSugerida, opcoes = {}) {
         denyButtonColor: '#6b7280',
         allowOutsideClick: false,
         allowEscapeKey: false,
-        preConfirm: (texto) => {
-            if (!texto || !texto.trim()) {
-                Swal.showValidationMessage('A mensagem não pode ficar vazia.');
+        didOpen: () => {
+            const checkbox = document.getElementById('enviar-corretor');
+            const bloco = document.getElementById('bloco-corretor');
+
+            if (checkbox && bloco) {
+                const sincronizar = () => { bloco.hidden = !checkbox.checked; };
+                checkbox.addEventListener('change', sincronizar);
+                sincronizar();
+            }
+
+            const primeiroCampo = document.getElementById('msg-cliente')
+                || document.getElementById('msg-corretor');
+            if (primeiroCampo) primeiroCampo.focus();
+        },
+        preConfirm: () => {
+            const campoCliente = document.getElementById('msg-cliente');
+            const textoCliente = campoCliente ? campoCliente.value.trim() : '';
+
+            const checkbox = document.getElementById('enviar-corretor');
+            const enviarParaCorretor = Boolean(checkbox && checkbox.checked);
+
+            const campoCorretor = document.getElementById('msg-corretor');
+            const textoCorretor = enviarParaCorretor && campoCorretor
+                ? campoCorretor.value.trim()
+                : '';
+
+            if (temCliente && !textoCliente) {
+                Swal.showValidationMessage('A mensagem para o cliente não pode ficar vazia.');
                 return false;
             }
-            return texto.trim();
+
+            if (enviarParaCorretor && !textoCorretor) {
+                Swal.showValidationMessage('A mensagem para o corretor não pode ficar vazia.');
+                return false;
+            }
+
+            if (!temCliente && !enviarParaCorretor) {
+                Swal.showValidationMessage('Selecione ao menos um destinatário.');
+                return false;
+            }
+
+            return {
+                mensagem: temCliente ? textoCliente : '',
+                mensagemCorretor: textoCorretor,
+                enviarCorretor: enviarParaCorretor
+            };
         }
     });
 
@@ -126,16 +254,27 @@ async function oferecerEnvioWhatsapp(item, mensagemSugerida, opcoes = {}) {
     }
 
     try {
-        await enviarMensagemWhatsapp(item, resultado.value);
-        Swal.fire({
-            toast: true,
-            position: 'bottom-end',
-            icon: 'success',
-            title: 'Mensagem enviada!',
-            showConfirmButton: false,
-            timer: 3000,
-            timerProgressBar: true
-        });
+        const retorno = await enviarMensagemWhatsapp(item, resultado.value);
+
+        const clienteOk = Boolean(retorno?.cliente?.enviado);
+        const corretorOk = Boolean(retorno?.corretor?.enviado);
+
+        const falhas = [retorno?.cliente, retorno?.corretor]
+            .filter(item => item && item.solicitado && !item.enviado)
+            .map(item => item.erro)
+            .filter(Boolean);
+
+        if (clienteOk && corretorOk) {
+            Swal.fire(toastSucesso('Mensagens enviadas ao cliente e ao corretor!'));
+        } else if (corretorOk) {
+            Swal.fire(toastSucesso('Mensagem enviada ao corretor!'));
+        } else if (clienteOk) {
+            Swal.fire(toastSucesso('Mensagem enviada!'));
+        }
+
+        if (falhas.length > 0) {
+            Swal.fire('Envio parcial', falhas.join('\n'), 'warning');
+        }
     } catch (error) {
         console.error('Erro ao enviar mensagem:', error);
         Swal.fire('Não enviado', error.message, 'error');
@@ -144,6 +283,7 @@ async function oferecerEnvioWhatsapp(item, mensagemSugerida, opcoes = {}) {
 
 function Todo() {
     const [columns, setColumns] = useState({});
+    const [corretores, setCorretores] = useState([]);
     const [busca, setBusca] = useState('');
     const [loading, setLoading] = useState(true);
 
@@ -151,15 +291,21 @@ function Todo() {
     const fetchData = useCallback(async () => {
         try {
             console.log("Buscando dados...");
-            const [colunasRes, fluxosRes] = await Promise.all([
+            const [colunasRes, fluxosRes, corretoresRes] = await Promise.all([
                 fetch(`${API_BASE_URL}/colunas`),
-                fetch(`${API_BASE_URL}/fluxos`)
+                fetch(`${API_BASE_URL}/fluxos`),
+                fetch(`${API_BASE_URL}/corretores`).catch(() => null)
             ]);
 
             if (!colunasRes.ok) throw new Error('Falha ao buscar colunas');
 
             const colunasData = await colunasRes.json();
             const fluxosData = await fluxosRes.json();
+            const corretoresData = corretoresRes && corretoresRes.ok
+                ? await corretoresRes.json()
+                : [];
+
+            setCorretores(corretoresData);
 
             const stateInicial = {};
             colunasData.forEach(coluna => {
@@ -194,6 +340,7 @@ function Todo() {
             });
             return newState;
         });
+        return data;
     }
 
     const onDragEnd = async (result) => {
@@ -239,7 +386,14 @@ function Todo() {
             // 6. Com o card já movido, pergunta se o cliente deve ser avisado.
             await oferecerEnvioWhatsapp(
                 updatedItem,
-                montarMensagem(updatedItem, destination.droppableId, nomeColuna)
+                montarMensagem(updatedItem, destination.droppableId, nomeColuna),
+                {
+                    mensagemCorretorSugerida: montarMensagemCorretor(
+                        updatedItem,
+                        destination.droppableId,
+                        nomeColuna
+                    )
+                }
             );
 
         } catch (error) {
@@ -268,12 +422,19 @@ function Todo() {
 
             // O card já foi criado: oferece o aviso com a mensagem da seção escolhida.
             const nomeColuna = columns[dados.status]?.name || dados.status;
-            const itemCriado = { ...dados, id: criado.id };
+            const itemCriado = { ...dados, ...criado };
 
             await oferecerEnvioWhatsapp(
                 itemCriado,
                 montarMensagem(itemCriado, dados.status, nomeColuna),
-                { avisoSemTelefone: 'Card criado. Cliente sem telefone cadastrado.' }
+                {
+                    avisoSemTelefone: 'Card criado. Cliente sem telefone cadastrado.',
+                    mensagemCorretorSugerida: montarMensagemCorretor(
+                        itemCriado,
+                        dados.status,
+                        nomeColuna
+                    )
+                }
             );
 
         } catch (err) {
@@ -300,16 +461,24 @@ function Todo() {
                 throw new Error(mensagem || "Erro ao editar");
             }
 
-            await buscarFluxos();
+            const fluxosAtualizados = await buscarFluxos();
 
             // Se o status mudou pelo modal de edição, oferece o mesmo aviso do arrastar
             if (anterior && anterior.status !== dadosAtualizados.status) {
                 const nomeColuna = columns[dadosAtualizados.status]?.name || dadosAtualizados.status;
-                const atualizado = { ...anterior, ...dadosAtualizados };
+                const atualizado = (fluxosAtualizados || []).find(item => String(item.id) === String(id))
+                    || { ...anterior, ...dadosAtualizados };
 
                 await oferecerEnvioWhatsapp(
                     atualizado,
-                    montarMensagem(atualizado, dadosAtualizados.status, nomeColuna)
+                    montarMensagem(atualizado, dadosAtualizados.status, nomeColuna),
+                    {
+                        mensagemCorretorSugerida: montarMensagemCorretor(
+                            atualizado,
+                            dadosAtualizados.status,
+                            nomeColuna
+                        )
+                    }
                 );
             }
 
@@ -503,7 +672,8 @@ function Todo() {
                 montarMensagem(item, 'concluido', 'Concluído'),
                 {
                     titulo: 'Veículo concluído! Avisar o cliente?',
-                    avisoSemTelefone: 'Veículo concluído. Cliente sem telefone cadastrado.'
+                    avisoSemTelefone: 'Veículo concluído. Cliente sem telefone cadastrado.',
+                    mensagemCorretorSugerida: montarMensagemCorretor(item, 'concluido', 'Concluído')
                 }
             );
         } catch (error) {
@@ -531,7 +701,7 @@ function Todo() {
                 <div className="board-toolbar">
                     <SearchBar busca={busca} setBusca={setBusca} />
 
-                    <TodoForm onAddItem={onAddItem} columns={columns} />
+                    <TodoForm onAddItem={onAddItem} columns={columns} corretores={corretores} />
 
                     <button type="button" onClick={handleAddColumn} className="add-column-btn">
                         <FaPlus /> Coluna
@@ -541,6 +711,7 @@ function Todo() {
 
             <Kanban
                 columns={colunasFiltradas}
+                corretores={corretores}
                 onDragEnd={onDragEnd}
                 onItemCompleted={() => { }}
                 onItemDeleted={onItemDeleted}

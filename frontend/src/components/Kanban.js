@@ -3,7 +3,7 @@ import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import { FaArrowDown, FaArrowUp, FaEdit, FaTrashAlt } from 'react-icons/fa';
 import ListItem from "./ListItem";
 
-function Kanban({ columns, onDragEnd, onItemDeleted, onItemEdited, onEditColumn,
+function Kanban({ columns, corretores = [], onDragEnd, onItemDeleted, onItemEdited, onEditColumn,
   onDeleteColumn, onItemConcluded, onReorderColumn }) {
   return (
     <DragDropContext onDragEnd={onDragEnd}>
@@ -59,6 +59,7 @@ function Kanban({ columns, onDragEnd, onItemDeleted, onItemEdited, onEditColumn,
                           onItemEdited={onItemEdited}
                           onItemConcluded={onItemConcluded}
                           columns={columns}
+                          corretores={corretores}
                         />
                       </div>
                     )}

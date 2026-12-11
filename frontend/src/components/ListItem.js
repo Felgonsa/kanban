@@ -67,7 +67,7 @@ function getCorDaData(previsao) {
 
 
 
-function handleEditClick(item, onItemEdited, columns) {
+function handleEditClick(item, onItemEdited, columns, corretores = []) {
 
   const generateColumnOptions = () => {
 
@@ -76,12 +76,35 @@ function handleEditClick(item, onItemEdited, columns) {
     return `<option value="${columnId}"${selected}>${columnData.name}</option>`;
   }).join(''); // .join('') transforma o array em uma string única de HTML
 };
+
+  const corretorAtual = String(item.corretor || '').trim();
+  const corretorCadastrado = (corretores || []).some(
+    c => String(c.nome || '').trim().toLowerCase() === corretorAtual.toLowerCase()
+  );
+
+  // Se o card antigo usa um nome que ainda não foi cadastrado, mantém o valor atual.
+  const opcaoCorretorAtual = corretorAtual && !corretorCadastrado
+    ? `<option value="${escaparValor(corretorAtual)}" selected>${escaparValor(corretorAtual)} (não cadastrado)</option>`
+    : '';
+
+  const opcoesCorretor = (corretores || [])
+    .map(c => {
+      const selecionado = String(c.nome || '').trim().toLowerCase() === corretorAtual.toLowerCase()
+        ? ' selected'
+        : '';
+      return `<option value="${escaparValor(c.nome)}"${selecionado}>${escaparValor(c.nome)}</option>`;
+    })
+    .join('');
   Swal.fire({
     title: 'Editar card',
     html: `
       <div class="swal-form-grid">
         <input id="cliente" class="swal2-input" placeholder="Cliente" autocomplete="off" value="${escaparValor(item.cliente)}">
-        <input id="corretor" class="swal2-input" placeholder="Corretor (opcional)" autocomplete="off" value="${escaparValor(item.corretor)}">
+        <select id="corretor" class="swal2-input" title="Corretor">
+          <option value=""${corretorAtual ? '' : ' selected'}>Sem corretor</option>
+          ${opcaoCorretorAtual}
+          ${opcoesCorretor}
+        </select>
         <input id="placa" class="swal2-input" placeholder="Placa (ABC-1234)" autocomplete="off" spellcheck="false" value="${escaparValor(formatarPlaca(item.placa))}">
         <select id="seguradora" class="swal2-input">
           <option value="" disabled${item.seguradora ? '' : ' selected'} hidden>Seguradora</option>
@@ -155,7 +178,7 @@ function handleEditClick(item, onItemEdited, columns) {
 
 
 
-function ListItem({ item, onItemConcluded, onItemDeleted, onItemEdited, columns }) {
+function ListItem({ item, onItemConcluded, onItemDeleted, onItemEdited, columns, corretores = [] }) {
   const corData = getCorDaData(item.previsao);
 
   const handleConcluirClick = () => {
@@ -195,7 +218,7 @@ function ListItem({ item, onItemConcluded, onItemDeleted, onItemEdited, columns 
           <button type="button" className="button button-conclude" onClick={handleConcluirClick} title="Entregar veículo">
             <FaCheck />
           </button>
-          <button type="button" className="button" onClick={() => handleEditClick(item, onItemEdited, columns)} title="Editar card">
+          <button type="button" className="button" onClick={() => handleEditClick(item, onItemEdited, columns, corretores)} title="Editar card">
             <FaEdit />
           </button>
           <button type="button" className="button" onClick={() => onItemDeleted(item)} title="Excluir card">

@@ -1,0 +1,177 @@
+/* src/Corretores.css */
+.corretores-container {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 22px 32px;
+  box-sizing: border-box;
+}
+
+.corretores-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.corretores-header h1 {
+  margin: 0;
+  font-size: 1.65rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.corretores-subtitle {
+  margin: 6px 0 0;
+  color: #8b90a8;
+  font-size: 0.88rem;
+}
+
+.corretores-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 10px;
+  background-color: #4caf50;
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.corretores-add-btn:hover {
+  background-color: #45a049;
+}
+
+.corretores-empty {
+  padding: 30px 20px;
+  border: 1px dashed #2a2a3a;
+  border-radius: 12px;
+  background-color: #14141d;
+  color: #8b90a8;
+  text-align: center;
+  font-size: 0.92rem;
+}
+
+.corretores-table-wrapper {
+  border: 1px solid #262634;
+  border-radius: 12px;
+  background-color: #14141d;
+  overflow: auto;
+}
+
+.corretores-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.corretores-table th,
+.corretores-table td {
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 0.92rem;
+  border-bottom: 1px solid #262634;
+}
+
+.corretores-table th {
+  background-color: #1b1b28;
+  color: #b9bed6;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.corretores-table tbody tr:hover {
+  background-color: #191926;
+}
+
+.corretores-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.corretores-col-actions {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.corretores-row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.corretores-whatsapp {
+  margin-right: 7px;
+  color: #25d366;
+  vertical-align: middle;
+}
+
+.corretores-table .action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #7d8299;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.corretores-table .action-button:hover {
+  background-color: rgba(79, 142, 247, 0.16);
+  color: #4f8ef7;
+}
+
+.corretores-table .action-button.action-danger:hover {
+  background-color: rgba(220, 53, 69, 0.16);
+  color: #ff6b6b;
+}
+
+/* Formulário dentro do popup */
+.corretores-form {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+.corretores-label {
+  margin: 6px 0 2px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #555;
+}
+
+.corretores-form .swal2-input {
+  width: 100%;
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .corretores-container {
+    padding: 16px 12px 24px;
+  }
+
+  .corretores-header h1 {
+    font-size: 1.4rem;
+  }
+
+  .corretores-add-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
