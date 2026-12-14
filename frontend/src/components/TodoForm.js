@@ -4,6 +4,12 @@ import Swal from "sweetalert2";
 import { apenasDigitos, ligarMascaraTelefone, telefoneValido } from "../utils/telefone";
 import { formatarPlaca, ligarMascaraPlaca, placaValida } from "../utils/placa";
 import { SEGURADORAS } from "../utils/seguradora";
+import {
+  htmlCamposTermo,
+  lerCamposTermo,
+  ligarMascarasTermo,
+  validarCamposTermo
+} from "./camposTermo";
 
 // Escapa texto para uso dentro de um atributo HTML (value="...").
 function escaparAtributo(valor) {
@@ -35,6 +41,7 @@ function TodoForm({ onAddItem, columns, corretores = [] }) {
   const handleAddClick = () => {
     Swal.fire({
       title: "Novo card",
+      width: 640,
       html: `
         <div class="swal-form-grid">
           <input id="cliente" class="swal2-input" placeholder="Cliente" autocomplete="off">
@@ -54,10 +61,12 @@ function TodoForm({ onAddItem, columns, corretores = [] }) {
             ${generateColumnOptions()}
           </select>
         </div>
+        ${htmlCamposTermo()}
       `,
       didOpen: () => {
         ligarMascaraPlaca(document.getElementById("placa"));
         ligarMascaraTelefone(document.getElementById("telefone"));
+        ligarMascarasTermo();
       },
       focusConfirm: false,
       showCancelButton: true,
@@ -88,6 +97,14 @@ function TodoForm({ onAddItem, columns, corretores = [] }) {
           return false;
         }
 
+        const dadosTermo = lerCamposTermo();
+        const erroTermo = validarCamposTermo(dadosTermo);
+
+        if (erroTermo) {
+          Swal.showValidationMessage(erroTermo);
+          return false;
+        }
+
         return {
           cliente,
           corretor: corretor || null,
@@ -96,7 +113,8 @@ function TodoForm({ onAddItem, columns, corretores = [] }) {
           carro,
           telefone: apenasDigitos(telefone),
           previsao,
-          status
+          status,
+          ...dadosTermo
         };
       }
     }).then((result) => {

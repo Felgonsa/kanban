@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FaArrowLeft, FaEdit, FaPrint } from 'react-icons/fa';
 import { useNavigate, useParams } from 'react-router-dom';
-import { abrirDadosTermo } from './components/dadosTermo';
+import Swal from 'sweetalert2';
+import { abrirEdicaoCard } from './components/editarCard';
 import { formatarCpf, formatarDataBR, formatarMoeda } from './utils/documento';
 import './Termo.css';
 
@@ -163,6 +164,7 @@ function Termo() {
   const navigate = useNavigate();
 
   const [item, setItem] = useState(null);
+  const [colunas, setColunas] = useState({});
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
 
@@ -171,13 +173,25 @@ function Termo() {
     setErro('');
 
     try {
-      const resposta = await fetch(`${API_BASE_URL}/fluxos/${id}`);
+      const [resposta, respostaColunas] = await Promise.all([
+        fetch(`${API_BASE_URL}/fluxos/${id}`),
+        fetch(`${API_BASE_URL}/colunas`).catch(() => null)
+      ]);
 
       if (!resposta.ok) {
         throw new Error(await resposta.text() || 'Não foi possível carregar o card.');
       }
 
       setItem(await resposta.json());
+
+      if (respostaColunas && respostaColunas.ok) {
+        const lista = await respostaColunas.json();
+        const mapa = {};
+        (Array.isArray(lista) ? lista : []).forEach(coluna => {
+          mapa[coluna.id] = { name: coluna.nome };
+        });
+        setColunas(mapa);
+      }
     } catch (error) {
       console.error('Erro ao carregar termo:', error);
       setErro(error.message || 'Não foi possível carregar o card.');
@@ -201,9 +215,38 @@ function Termo() {
     };
   }, []);
 
-  async function editarDados() {
-    const salvou = await abrirDadosTermo(item);
-    if (salvou) carregar();
+  async function salvarEdicao(idCard, dados) {
+    try {
+      const resposta = await fetch(`${API_BASE_URL}/fluxos/${idCard}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dados)
+      });
+
+      if (!resposta.ok) {
+        throw new Error(await resposta.text() || 'Não foi possível salvar o card.');
+      }
+
+      Swal.fire({
+        toast: true,
+        position: 'bottom-end',
+        icon: 'success',
+        title: 'Card atualizado!',
+        showConfirmButton: false,
+        timer: 2000,
+        timerProgressBar: true
+      });
+
+      await carregar();
+    } catch (error) {
+      console.error('Erro ao salvar card:', error);
+      Swal.fire('Erro', error.message || 'Não foi possível salvar o card.', 'error');
+    }
+  }
+
+  // O termo usa o mesmo formulário de edição do card, já com o bloco do termo aberto.
+  function editarDados() {
+    return abrirEdicaoCard(item, salvarEdicao, colunas, [], { abrirTermo: true });
   }
 
   if (carregando) {

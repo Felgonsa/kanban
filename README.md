@@ -55,9 +55,9 @@ CREATE UNIQUE INDEX corretores_nome_lower_idx ON corretores (lower(nome));
 
 ## Termo de quitação
 
-Cada card tem um botão de **documento** (ao lado do check de entrega) que abre o
-modal **Dados do termo** e, depois de salvar, leva para a tela de impressão. Cards
-já concluídos têm o mesmo botão na coluna **Termo** da aba **Veículos Concluídos**.
+Cada card tem um botão de **documento** (ao lado do check de entrega) que abre a
+tela de impressão. Cards já concluídos têm o mesmo botão na coluna **Termo** da aba
+**Veículos Concluídos**.
 
 - **Yelum** usa o modelo Yelum (Yelum / Indiana / Aliro).
 - **Porto** não usa modelo: o app avisa que o termo é gerado no site deles.
@@ -66,7 +66,14 @@ já concluídos têm o mesmo botão na coluna **Termo** da aba **Veículos Concl
   A4. A assinatura continua sendo à mão no papel.
 - Antes de imprimir, a tela avisa quais campos ainda estão vazios.
 
-Os dados extras ficam salvos no próprio card (colunas em `fluxo`):
+Os dados do termo fazem parte do **cadastro e da edição do card**, no bloco
+recolhível **Dados do termo (opcional)**. São opcionais: o card funciona sem eles,
+mas o termo sai completo quando estão preenchidos. O card do Kanban continua
+mostrando só cliente, veículo, seguradora, corretor, telefone, placa e previsão.
+Na tela de impressão, **Editar dados** abre esse mesmo formulário já com o bloco
+do termo aberto.
+
+Os dados ficam salvos no próprio card (colunas em `fluxo`):
 
 | Campo | Coluna |
 |---|---|
@@ -84,7 +91,9 @@ Os dados extras ficam salvos no próprio card (colunas em `fluxo`):
 Endpoints usados pela tela:
 
 - `GET /api/fluxos/:id` — card completo, inclusive os dados do termo.
-- `PUT /api/fluxos/:id/termo` — salva os dados do termo sem mexer no restante do card.
+- `POST /api/fluxos` e `PUT /api/fluxos/:id` — salvam o card junto com os dados do
+  termo. Quando o corpo não traz esses campos (arrastar só o status, por exemplo),
+  os dados do termo permanecem como estavam.
 
 Colunas criadas na tabela `fluxo`:
 

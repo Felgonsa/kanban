@@ -340,61 +340,80 @@
   height: auto;
 }
 
-/* ---------- Formulário "Dados do termo" ---------- */
+/* ---------- Bloco "Dados do termo" (cadastro / edição do card) ---------- */
 
-.termo-form-aviso {
-  margin: 0 0 6px;
+.swal-termo {
+  margin-top: 14px;
+  border: 1px solid #e2e5ef;
+  border-radius: 10px;
+  background-color: #f8f9fc;
+  text-align: left;
+}
+
+.swal-termo > summary {
+  padding: 10px 14px;
+  color: #3f4557;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.swal-termo > summary::-webkit-details-marker {
+  display: none;
+}
+
+.swal-termo > summary::before {
+  content: "▸ ";
   color: #6b7280;
-  font-size: 0.84rem;
+}
+
+.swal-termo[open] > summary::before {
+  content: "▾ ";
+}
+
+.swal-termo[open] > summary {
+  border-bottom: 1px solid #e2e5ef;
+}
+
+.swal-termo-ajuda {
+  margin: 10px 14px 0;
+  color: #6b7280;
+  font-size: 0.78rem;
   line-height: 1.4;
-  text-align: left;
 }
 
-.termo-form-contexto {
-  margin: 0 0 14px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background-color: #f2f4f9;
-  color: #4b5563;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-align: left;
+.swal-termo .swal-form-grid {
+  padding: 12px 14px 14px;
+  gap: 10px 12px;
 }
 
-.termo-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 14px;
-  text-align: left;
-}
-
-.termo-campo {
+.swal-termo-campo {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.termo-campo-full {
+.swal-termo-full {
   grid-column: 1 / -1;
 }
 
-.termo-campo span {
+.swal-termo-campo span {
   color: #555;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
 }
 
-.termo-form-grid .swal2-input {
+.swal-termo .swal2-input {
   width: 100%;
   margin: 0;
-  font-size: 0.9rem;
+  height: auto;
+  min-height: 36px;
+  padding: 7px 9px;
+  font-size: 0.86rem;
 }
 
 @media (max-width: 680px) {
-  .termo-form-grid {
-    grid-template-columns: 1fr;
-  }
-
   .termo-toolbar {
     justify-content: center;
   }

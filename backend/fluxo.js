@@ -167,6 +167,77 @@ function parseCpf(value) {
   return { ok: true, value: digitos };
 }
 
+// Campos do termo de quitação, na ordem usada pelos comandos SQL.
+const CAMPOS_DADOS_TERMO = ['segurado', 'marca', 'sinistro', 'chassi', 'cor', 'ano',
+  'franquia', 'data_ocorrencia', 'cpf', 'terceiro'];
+
+// Lê e valida os dados do termo enviados junto com o card (cadastro/edição).
+// `informado` indica se o corpo trouxe algum desses campos: assim, quem só move
+// o card entre as colunas não apaga o que já estava salvo.
+function lerDadosTermo(body) {
+  const informado = CAMPOS_DADOS_TERMO.some(
+    campo => Object.prototype.hasOwnProperty.call(body, campo)
+  );
+
+  const segurado = parseTexto(body.segurado, 120);
+  const marca = parseTexto(body.marca, 40);
+  const sinistro = parseTexto(body.sinistro, 50);
+  const chassi = parseTexto(body.chassi, 30);
+  const cor = parseTexto(body.cor, 40);
+  const ano = parseAno(body.ano);
+  const franquia = parseMoeda(body.franquia);
+  const cpf = parseCpf(body.cpf);
+  const terceiro = parseTexto(body.terceiro, 120);
+
+  const dataInformada = body.data_ocorrencia !== undefined
+    && body.data_ocorrencia !== null
+    && String(body.data_ocorrencia).trim() !== '';
+  const dataOcorrencia = dataInformada ? normalizeDate(body.data_ocorrencia) : null;
+
+  let erro = null;
+
+  if (!segurado.ok) {
+    erro = 'Nome do segurado muito longo (máximo 120 caracteres).';
+  } else if (!marca.ok) {
+    erro = 'Marca muito longa (máximo 40 caracteres).';
+  } else if (!sinistro.ok) {
+    erro = 'Número do sinistro muito longo (máximo 50 caracteres).';
+  } else if (!chassi.ok) {
+    erro = 'Chassi muito longo (máximo 30 caracteres).';
+  } else if (!cor.ok) {
+    erro = 'Cor muito longa (máximo 40 caracteres).';
+  } else if (!ano.ok) {
+    erro = 'Ano inválido. Informe um ano entre 1900 e 2100.';
+  } else if (!franquia.ok) {
+    erro = 'Franquia inválida. Exemplo: 2.257,20';
+  } else if (dataInformada && !dataOcorrencia) {
+    erro = 'Data da ocorrência inválida.';
+  } else if (!cpf.ok) {
+    erro = 'CPF inválido. Informe os 11 dígitos.';
+  } else if (!terceiro.ok) {
+    erro = 'Nome do terceiro muito longo (máximo 120 caracteres).';
+  }
+
+  if (erro) return { ok: false, erro, informado };
+
+  return {
+    ok: true,
+    informado,
+    valores: [
+      segurado.value,
+      marca.value ? marca.value.toUpperCase() : null,
+      sinistro.value,
+      chassi.value ? chassi.value.toUpperCase() : null,
+      cor.value ? cor.value.toUpperCase() : null,
+      ano.value,
+      franquia.value,
+      dataOcorrencia,
+      cpf.value,
+      terceiro.value
+    ]
+  };
+}
+
 // Configuração da Evolution API (WhatsApp)
 const EVOLUTION_URL = (process.env.EVOLUTION_API_URL || 'http://127.0.0.1:8080').replace(/\/+$/, '');
 const EVOLUTION_KEY = process.env.EVOLUTION_API_KEY || '';
@@ -223,8 +294,14 @@ router.post('/', async (req, res) => {
     return res.status(400).send(LISTA_SEGURADORAS);
   }
 
+  const dataTermo = lerDadosTermo(req.body);
+
   if (!telefone.ok) {
     return res.status(400).send('Telefone inválido. Use DDD + número (10 ou 11 dígitos).');
+  }
+
+  if (!dataTermo.ok) {
+    return res.status(400).send(dataTermo.erro);
   }
 
   try {
@@ -235,15 +312,18 @@ router.post('/', async (req, res) => {
 
     const result = await pool.query(
       `WITH novo AS (
-         INSERT INTO fluxo (cliente, corretor, seguradora, carro, placa, status, previsao, telefone)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         INSERT INTO fluxo (cliente, corretor, seguradora, carro, placa, status, previsao, telefone,
+                            segurado, marca, sinistro, chassi, cor, ano, franquia, data_ocorrencia,
+                            cpf, terceiro)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+                 $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
          RETURNING *
        )
        SELECT n.*, c.telefone AS corretor_telefone
          FROM novo n
          LEFT JOIN corretores c ON lower(c.nome) = lower(trim(n.corretor))`,
       [String(cliente).trim(), corretor, seguradora.value, String(carro).trim(),
-        placa.value, status, previsaoISO, telefone.value]
+        placa.value, status, previsaoISO, telefone.value, ...dataTermo.valores]
     );
     res.status(201).json(result.rows[0]);
   } catch (error) {
@@ -272,15 +352,21 @@ router.put('/:id', async (req, res) => {
             }
         }
 
-        // Cenário 1: CONCLUIR um item
-        if (status === 'concluido') {
-            const entregaISO = normalizeDate(data_entrega);
-            if (!entregaISO) {
-                return res.status(400).send('Informe uma data de entrega válida para concluir o veículo.');
-            }
+        // Data de entrega: validada quando vem no corpo. Na edição de um card
+        // já concluído o campo não é enviado, então a data existente é mantida.
+        const entregaInformada = data_entrega !== undefined
+            && data_entrega !== null
+            && String(data_entrega).trim() !== '';
+        const entregaISO = normalizeDate(data_entrega);
 
+        if (entregaInformada && !entregaISO) {
+            return res.status(400).send('Informe uma data de entrega válida para concluir o veículo.');
+        }
+
+        // Cenário 1: CONCLUIR um item (pelo check do card, sem os dados completos).
+        if (status === 'concluido' && !cliente) {
             await pool.query(
-                'UPDATE fluxo SET status = $1, data_entrega = $2 WHERE id = $3',
+                'UPDATE fluxo SET status = $1, data_entrega = COALESCE($2::date, data_entrega) WHERE id = $3',
                 [status, entregaISO, id]
             );
             return res.status(204).send();
@@ -331,114 +417,54 @@ router.put('/:id', async (req, res) => {
             ? placaNormalizada.value
             : String(placa || '').trim().toUpperCase();
 
+        // Dados do termo que vieram junto com o card (podem vir vazios).
+        const dataTermo = lerDadosTermo(req.body);
+
+        if (!dataTermo.ok) {
+            return res.status(400).send(dataTermo.erro);
+        }
+
         await pool.query(
             `UPDATE fluxo
-                SET cliente = $1, carro = $2, placa = $3, status = $4,
+                SET cliente = $1, carro = $2, placa = $3, status = $4::text,
                     previsao = COALESCE($5::date, previsao),
                     telefone = CASE WHEN $6 THEN $7 ELSE telefone END,
                     corretor = CASE WHEN $8 THEN $9 ELSE corretor END,
                     seguradora = CASE WHEN $10 THEN $11 ELSE seguradora END,
-                    data_entrega = NULL
+                    data_entrega = CASE
+                        WHEN $13::date IS NOT NULL THEN $13::date
+                        WHEN $4::text = 'concluido' THEN data_entrega
+                        ELSE NULL
+                    END
               WHERE id = $12`,
             [cliente, carro, placaFinal, status, previsaoISO, telefoneInformado, telefone.value,
-                corretorInformado, corretor, seguradoraInformada, seguradora.value, id]
-        );
-        res.status(204).send();
-    } catch (error) {
-        console.error('Erro ao atualizar fluxo:', error.message);
-        res.status(500).send('Erro no servidor ao atualizar o fluxo.');
-    }
-});
-
-// Salva os dados usados no termo de quitação (modal "Dados do termo").
-// Fica separado do PUT principal para não interferir no arrastar/editar do card.
-router.put('/:id/termo', async (req, res) => {
-    const { id } = req.params;
-
-    const segurado = parseTexto(req.body.segurado, 120);
-    const marca = parseTexto(req.body.marca, 40);
-    const sinistro = parseTexto(req.body.sinistro, 50);
-    const chassi = parseTexto(req.body.chassi, 30);
-    const cor = parseTexto(req.body.cor, 40);
-    const ano = parseAno(req.body.ano);
-    const franquia = parseMoeda(req.body.franquia);
-    const cpf = parseCpf(req.body.cpf);
-    const terceiro = parseTexto(req.body.terceiro, 120);
-
-    const dataInformada = req.body.data_ocorrencia !== undefined
-        && req.body.data_ocorrencia !== null
-        && String(req.body.data_ocorrencia).trim() !== '';
-    const dataOcorrencia = dataInformada ? normalizeDate(req.body.data_ocorrencia) : null;
-
-    if (!segurado.ok) {
-        return res.status(400).send('Nome do segurado muito longo (máximo 120 caracteres).');
-    }
-    if (!marca.ok) {
-        return res.status(400).send('Marca muito longa (máximo 40 caracteres).');
-    }
-    if (!sinistro.ok) {
-        return res.status(400).send('Número do sinistro muito longo (máximo 50 caracteres).');
-    }
-    if (!chassi.ok) {
-        return res.status(400).send('Chassi muito longo (máximo 30 caracteres).');
-    }
-    if (!cor.ok) {
-        return res.status(400).send('Cor muito longa (máximo 40 caracteres).');
-    }
-    if (!ano.ok) {
-        return res.status(400).send('Ano inválido. Informe um ano entre 1900 e 2100.');
-    }
-    if (!franquia.ok) {
-        return res.status(400).send('Franquia inválida. Exemplo: 2.257,20');
-    }
-    if (dataInformada && !dataOcorrencia) {
-        return res.status(400).send('Data da ocorrência inválida.');
-    }
-    if (!cpf.ok) {
-        return res.status(400).send('CPF inválido. Informe os 11 dígitos.');
-    }
-    if (!terceiro.ok) {
-        return res.status(400).send('Nome do terceiro muito longo (máximo 120 caracteres).');
-    }
-
-    try {
-        const result = await pool.query(
-            `UPDATE fluxo
-                SET segurado = $1,
-                    marca = $2,
-                    sinistro = $3,
-                    chassi = $4,
-                    cor = $5,
-                    ano = $6,
-                    franquia = $7,
-                    data_ocorrencia = $8,
-                    cpf = $9,
-                    terceiro = $10
-              WHERE id = $11
-              RETURNING id`,
-            [
-                segurado.value,
-                marca.value ? marca.value.toUpperCase() : null,
-                sinistro.value,
-                chassi.value ? chassi.value.toUpperCase() : null,
-                cor.value ? cor.value.toUpperCase() : null,
-                ano.value,
-                franquia.value,
-                dataOcorrencia,
-                cpf.value,
-                terceiro.value,
-                id
-            ]
+                corretorInformado, corretor, seguradoraInformada, seguradora.value, id,
+                entregaISO]
         );
 
-        if (result.rows.length === 0) {
-            return res.status(404).send('Card não encontrado.');
+        // Os dados do termo só são gravados quando algum deles veio no corpo.
+        if (dataTermo.informado) {
+            await pool.query(
+                `UPDATE fluxo
+                    SET segurado = $1,
+                        marca = $2,
+                        sinistro = $3,
+                        chassi = $4,
+                        cor = $5,
+                        ano = $6,
+                        franquia = $7,
+                        data_ocorrencia = $8,
+                        cpf = $9,
+                        terceiro = $10
+                  WHERE id = $11`,
+                [...dataTermo.valores, id]
+            );
         }
 
         res.status(204).send();
     } catch (error) {
-        console.error('Erro ao salvar dados do termo:', error.message);
-        res.status(500).send('Erro no servidor ao salvar os dados do termo.');
+        console.error('Erro ao atualizar fluxo:', error.message);
+        res.status(500).send('Erro no servidor ao atualizar o fluxo.');
     }
 });
 

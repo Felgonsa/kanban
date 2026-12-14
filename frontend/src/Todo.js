@@ -4,7 +4,6 @@ import { FaPlus } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import "./Todo.css";
-import { abrirDadosTermo } from "./components/dadosTermo";
 import Kanban from "./components/Kanban";
 import SearchBar from "./components/SearchBar";
 import TodoForm from "./components/TodoForm";
@@ -491,8 +490,9 @@ function Todo() {
         }
     }
 
-    // Abre o modal dos dados do termo e, depois de salvar, vai para a tela de impressão.
-    async function gerarTermo(item) {
+    // Abre a tela de impressão do termo. Os dados ficam no próprio card e
+    // podem ser completados pelo botão "Editar dados" dessa tela.
+    function gerarTermo(item) {
         if (!item.seguradora) {
             Swal.fire(
                 'Seguradora',
@@ -511,8 +511,7 @@ function Todo() {
             return;
         }
 
-        const salvou = await abrirDadosTermo(item);
-        if (salvou) navigate(`/termo/${item.id}`);
+        navigate(`/termo/${item.id}`);
     }
 
     async function onItemDeleted(item) {

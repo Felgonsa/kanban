@@ -43,3 +43,9 @@ export function ligarMascaraCpf(input) {
     if (input.value !== formatado) input.value = formatado;
   });
 }
+
+// Valor para <input type="date"> ('YYYY-MM-DD'), a partir do que vem da API.
+export function paraInputDate(iso) {
+  const match = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : '';
+}
