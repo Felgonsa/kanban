@@ -14,9 +14,8 @@ function escapar(valor) {
 }
 
 // HTML do bloco, já preenchido com o que existe no card (se existir).
+// Segurado e terceiro são opcionais: sem segurado, o termo usa o nome do cliente.
 export function htmlCamposTermo(item = {}, { aberto = false } = {}) {
-  const segurado = item.segurado || item.cliente || '';
-
   return `
     <details class="swal-termo"${aberto ? ' open' : ''}>
       <summary>Dados do termo (opcional)</summary>
@@ -28,8 +27,14 @@ export function htmlCamposTermo(item = {}, { aberto = false } = {}) {
       <div class="swal-form-grid">
         <label class="swal-termo-campo swal-termo-full">
           <span>Segurado</span>
-          <input id="termo-segurado" class="swal2-input" placeholder="Nome do segurado" autocomplete="off"
-                 value="${escapar(segurado)}">
+          <input id="termo-segurado" class="swal2-input" placeholder="Padrão: nome do cliente" autocomplete="off"
+                 value="${escapar(item.segurado)}">
+        </label>
+
+        <label class="swal-termo-campo swal-termo-full">
+          <span>Terceiro</span>
+          <input id="termo-terceiro" class="swal2-input" placeholder="Nome do terceiro (se houver)"
+                 autocomplete="off" value="${escapar(item.terceiro)}">
         </label>
 
         <label class="swal-termo-campo">
@@ -78,12 +83,6 @@ export function htmlCamposTermo(item = {}, { aberto = false } = {}) {
           <span>CPF do segurado</span>
           <input id="termo-cpf" class="swal2-input" placeholder="000.000.000-00" inputmode="numeric"
                  autocomplete="off" value="${escapar(formatarCpf(item.cpf))}">
-        </label>
-
-        <label class="swal-termo-campo">
-          <span>Terceiro</span>
-          <input id="termo-terceiro" class="swal2-input" placeholder="Nome do terceiro (se houver)"
-                 autocomplete="off" value="${escapar(item.terceiro)}">
         </label>
       </div>
     </details>

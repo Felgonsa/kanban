@@ -11,8 +11,8 @@ const API_BASE_URL = process.env.REACT_APP_API_URL ||
   `${window.location.protocol}//${window.location.hostname}:5000/api`;
 
 // Campos que costumam faltar, por modelo. Serve só para avisar na tela.
+// Segurado e terceiro não entram: são opcionais e o segurado cai no nome do cliente.
 const CAMPOS_YELUM = [
-  ['segurado', 'Segurado'],
   ['marca', 'Marca'],
   ['sinistro', 'Nº do sinistro'],
   ['chassi', 'Chassi'],
@@ -22,7 +22,6 @@ const CAMPOS_YELUM = [
 ];
 
 const CAMPOS_ALLIANZ = [
-  ['segurado', 'Segurado'],
   ['marca', 'Marca'],
   ['cor', 'Cor'],
   ['sinistro', 'Nº do sinistro'],
@@ -36,6 +35,16 @@ function camposFaltantes(item, campos) {
       return valor === null || valor === undefined || String(valor).trim() === '';
     })
     .map(([, rotulo]) => rotulo);
+}
+
+// Nome que sai no corpo do termo: o da seguradora do próprio card.
+// "Allianz" vira "ALLIANZ SEGUROS"; "Porto Seguro" fica como está.
+function nomeSeguradora(seguradora) {
+  const nome = String(seguradora || '').trim().toUpperCase();
+  if (!nome) return 'SEGURADORA';
+  if (/SEGURO/.test(nome)) return nome;
+
+  return `${nome} SEGUROS`;
 }
 
 function TermoYelum({ item }) {
@@ -123,11 +132,11 @@ function TermoAllianz({ item }) {
         <h1 className="termo-allianz-titulo">TERMO DE QUITAÇÃO</h1>
 
         <p className="termo-allianz-texto">
-          Declaro(amos) ter recebido, nesta data, da ALLIANZ SEGUROS, por intermédio da
-          oficina acima, o veículo de minha (nossa) propriedade e supra caracterizado,
-          devidamente reparado, nada mais tendo a reclamar da referida Seguradora ou da
-          Oficina reparadora, com fundamento no presente sinistro, ressalvados eventuais
-          vícios redibitórios ou defeitos ocultos.
+          Declaro(amos) ter recebido, nesta data, da {nomeSeguradora(item.seguradora)},
+          por intermédio da oficina acima, o veículo de minha (nossa) propriedade e supra
+          caracterizado, devidamente reparado, nada mais tendo a reclamar da referida
+          Seguradora ou da Oficina reparadora, com fundamento no presente sinistro,
+          ressalvados eventuais vícios redibitórios ou defeitos ocultos.
         </p>
 
         <div className="termo-allianz-campos">

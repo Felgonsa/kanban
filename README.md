@@ -61,10 +61,13 @@ tela de impressão. Cards já concluídos têm o mesmo botão na coluna **Termo*
 
 - **Yelum** usa o modelo Yelum (Yelum / Indiana / Aliro).
 - **Porto** não usa modelo: o app avisa que o termo é gerado no site deles.
-- **Demais seguradoras** (Allianz, HDI, Azul, Itaú, Particular) usam o modelo Allianz.
+- **Demais seguradoras** (Allianz, HDI, Azul, Itaú, Particular) usam o modelo Allianz,
+  e o texto sai com o nome da seguradora do próprio card (ex.: `HDI SEGUROS`).
 - A impressão é feita pelo **próprio navegador** (`Imprimir / Salvar em PDF`), em
   A4. A assinatura continua sendo à mão no papel.
 - Antes de imprimir, a tela avisa quais campos ainda estão vazios.
+- **Segurado** e **Terceiro** são opcionais. Sem segurado preenchido, o termo usa o
+  nome do cliente do card.
 
 Os dados do termo fazem parte do **cadastro e da edição do card**, no bloco
 recolhível **Dados do termo (opcional)**. São opcionais: o card funciona sem eles,
